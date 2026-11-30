@@ -74,7 +74,7 @@ export function mapHtml({ stops, routes }) {
   });
 
   if (bounds.length) map.fitBounds(bounds, { padding: [12, 12] });
-  else map.setView([40.75, -73.4], 9);
+  else map.setView([40.7128, -74.0060], 10);
   markers.forEach(function (m) { m.setRadius(radius()); });
 
   // Map S3: an explanation of the line colors and markers, collapsed so it doesn't hide the map
