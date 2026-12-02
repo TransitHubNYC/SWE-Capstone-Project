@@ -9,3 +9,4 @@ django-cors-headers
 certifi
 gunicorn
 anthropic>=0.40
+gtfs-realtime-bindings
