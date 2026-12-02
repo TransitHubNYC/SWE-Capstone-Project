@@ -2,7 +2,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from database import accounts, queries
+from database import accounts, mta_realtime, queries
 from database.db import get_db, ping
 
 
@@ -136,3 +136,19 @@ def purchase(request):
         return Response({"error": order.get("failure_reason") or "Payment failed."}, status=400)
     return Response({"receipt_number": order["receipt_number"], "total_usd": order["total_usd"],
                      "ticket": order["items"][0]["name"], "created_at": order["created_at"]})
+
+@api_view(["GET"])
+def arrivals(request):
+    """GET /api/arrivals/?stop_id=127  - next trains at a subway station, live from the MTA."""
+    stop_id = (request.query_params.get("stop_id") or "").strip()
+    if not stop_id:
+        return Response({"error": "stop_id is required."}, status=400)
+    data = mta_realtime.arrivals_for_stop(get_db(), stop_id)
+    if data is None:
+        return Response({"error": "Unknown stop."}, status=404)
+    return Response({
+        "stop_id": data["stop_id"], "name": data.get("name"), "live": data["live"], "error": data.get("error"),
+        "arrivals": [{"route_id": a["route_id"], "direction_id": a["direction_id"], "destination": a["destination"],
+                      "minutes": a["minutes"], "arrival_at": a["arrival_at"], "scheduled_at": a["scheduled_at"],
+                      "is_live": a["is_live"]} for a in data["arrivals"]],
+    })

@@ -28,4 +28,4 @@ Some acceptance criteria are frontend-only and need nothing from the database: m
 - **Feed importers** for MTA GTFS (stops, routes), Citi Bike GBFS, and Yelp or OSM. (MTA service alerts are done: run `python -m database.mta_realtime --loop 60`.) Each one upserts into its collection and calls `record_source_result`.
 - **A notification worker.** For each new alert it calls `users_to_notify_for_alert`, then `create_notification`, then sends the push. It also sends `due_trip_reminders` every minute.
 - **An email sender** for verification and reset tokens (e.g. SendGrid, per the context diagram).
-- **Live arrivals.** These are fetched from GTFS-Realtime per request and not stored, because they change every few seconds.
+- **Live arrivals.** These are fetched from GTFS-Realtime per request and not stored, because they change every few seconds. Done for subway: `mta_realtime.arrivals_for_stop` / `GET /api/arrivals/?stop_id=`. Bus and LIRR arrivals are not done.

@@ -1,4 +1,4 @@
-"""MTA GTFS-Realtime alert tests on hand-made feeds in protobuf's JSON mapping (no network, no real MongoDB)."""
+"""MTA GTFS-Realtime tests on hand-made feeds in protobuf's JSON mapping (no network, no real MongoDB)."""
 from datetime import datetime, timezone
 
 import pytest
@@ -29,6 +29,28 @@ ALERTS = {"entity": [
         "header_text": text("Elevator at Times Sq is out of service")}},
     {"id": "lmm:alert:3", "alert": {"informed_entity": [{"route_id": "1"}]}},       # no header: skipped
     {"id": "vehicle-only"},                                                          # not an alert: skipped
+]}
+
+
+def stu(stop, t, delay=None):
+    ev = {"time": str(t)}
+    if delay is not None:
+        ev["delay"] = delay
+    return {"stop_id": stop, "arrival": ev}
+
+
+TRIPS = {"entity": [
+    {"id": "a", "trip_update": {"trip": {"trip_id": "t1", "route_id": "1"}, "stop_time_update": [
+        stu("132S", NOW + 60), stu("128S", NOW + 300, delay=90), stu("127S", NOW + 480, delay=90)]}},
+    {"id": "b", "trip_update": {"trip": {"trip_id": "t2", "route_id": "1"}, "stop_time_update": [
+        stu("127N", NOW + 120), stu("128N", NOW + 400)]}},
+    {"id": "c", "trip_update": {"trip": {"trip_id": "t3", "route_id": "2"}, "stop_time_update": [
+        stu("127S", NOW + 30)]}},                                           # other line
+    {"id": "d", "trip_update": {"trip": {"trip_id": "t4", "route_id": "1"}, "stop_time_update": [
+        stu("127S", NOW - 600)]}},                                          # already left
+    {"id": "e", "trip_update": {"trip": {"trip_id": "t5", "route_id": "1"}, "stop_time_update": [
+        stu("127S", NOW + 6 * 3600)]}},                                     # too far ahead
+    {"id": "f", "vehicle": {}},
 ]}
 
 
@@ -65,12 +87,44 @@ def test_alerts_match_database_schema():
         assert problems == [], doc["alert_id"]
 
 
+def test_parse_arrivals_northbound_and_southbound():
+    got = rt.parse_arrivals(TRIPS, "127", NOW)
+    assert [(a["trip_id"], a["minutes"], a["direction_id"]) for a in got] == [("t3", 0, 1), ("t2", 2, 0), ("t1", 8, 1)]
+    assert got[0]["route_id"] == "2"
+    assert next(a for a in got if a["trip_id"] == "t1")["last_stop_id"] == "127"
+    assert next(a for a in got if a["trip_id"] == "t1")["delay_seconds"] == 90
+
+
+def test_parse_arrivals_filters():
+    assert [a["trip_id"] for a in rt.parse_arrivals(TRIPS, "127", NOW, route_ids={"1"})] == ["t2", "t1"]
+    assert rt.parse_arrivals(TRIPS, "999", NOW) == []
+    assert rt.parse_arrivals({}, "127", NOW) == []
+
+
+def test_cached_feed_reuses_download():
+    calls = []
+    rt._cache.clear()
+    fetch = lambda path: calls.append(path) or {"entity": []}
+    rt.cached_feed("x", fetch)
+    rt.cached_feed("x", fetch)
+    assert calls == ["x"]
+    rt.cached_feed("x", fetch, ttl=0)
+    assert calls == ["x", "x"]
+
+
 # ------------------------------------------------------------------ tests that need the in-memory database
 
 @pytest.fixture()
 def db():
     mongomock = pytest.importorskip("mongomock")
     db = mongomock.MongoClient()["transithub_test"]
+    db.stops.insert_many([
+        {"stop_id": "127", "name": "Times Sq - 42 St", "mode": "subway", "route_ids": ["1", "2"]},
+        {"stop_id": "128", "name": "34 St - Penn Station", "mode": "subway", "route_ids": ["1"]},
+    ])
+    db.routes.insert_one({"route_id": "1", "short_name": "1", "mode": "subway", "directions": [
+        {"direction_id": 0, "headsign": "Uptown", "stop_ids": []}, {"direction_id": 1, "headsign": "Downtown", "stop_ids": []}]})
+    rt._cache.clear()
     return db
 
 
@@ -95,3 +149,27 @@ def test_failed_import_keeps_existing_alerts(db):
         rt.import_alerts(db, feeds=["f"], fetch=boom)
     assert db.service_alerts.count_documents({}) == 3
     assert db.data_sources.find_one({"key": "mta_alerts"})["status"] == "down"
+
+
+def test_arrivals_for_stop(db):
+    out = rt.arrivals_for_stop(db, "127", fetch=lambda p: TRIPS, now_epoch=NOW)
+    assert out["live"] is True and out["name"] == "Times Sq - 42 St"
+    assert [a["trip_id"] for a in out["arrivals"]] == ["t3", "t2", "t1"]    # soonest first; both lines at the stop
+    northbound = out["arrivals"][1]
+    assert northbound["minutes"] == 2 and northbound["destination"] == "34 St - Penn Station"   # trip ends at 128
+    southbound = next(a for a in out["arrivals"] if a["trip_id"] == "t1")
+    assert southbound["destination"] == "Times Sq - 42 St"
+    assert southbound["scheduled_at"] < southbound["arrival_at"]       # 90 s late
+
+
+def test_arrivals_when_mta_is_down(db):
+    def boom(path):
+        raise rt.FeedError("timeout")
+
+    out = rt.arrivals_for_stop(db, "127", fetch=boom, now_epoch=NOW)
+    assert out["live"] is False and out["arrivals"] == [] and "timeout" in out["error"]
+    assert db.data_sources.find_one({"key": "mta_arrivals"})["status"] == "down"
+
+
+def test_arrivals_unknown_stop(db):
+    assert rt.arrivals_for_stop(db, "nope", fetch=lambda p: TRIPS) is None

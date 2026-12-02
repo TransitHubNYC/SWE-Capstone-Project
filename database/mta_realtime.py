@@ -1,15 +1,18 @@
-"""Live service alerts from the MTA's open GTFS-Realtime feeds.
+"""Live data from the MTA's open GTFS-Realtime feeds: service alerts and train arrivals.
 
     python -m database.mta_realtime             # import alerts once
     python -m database.mta_realtime --loop 60   # import alerts every 60 seconds
 
-Alerts are stored in `service_alerts`; the import job runs on a schedule.
+Alerts are stored in `service_alerts` (the import job runs on a schedule). Arrivals change every
+few seconds, so they are NOT stored: `arrivals_for_stop` fetches the feed per request (with a
+20 second in-memory cache) and returns the next trains at a station.
 
 Feeds are Protocol Buffers served from api-endpoint.mta.info. They are turned into plain dicts
 (protobuf's JSON mapping) before parsing, so the parsing functions can be tested with hand-made dicts.
 If the MTA starts requiring a key, set MTA_API_KEY in .env and it is sent as the x-api-key header.
 
-Arrivals are not covered here yet.
+Not covered yet: bus arrivals (the MTA's Bus Time API needs its own key) and LIRR/Metro-North
+arrivals (their feeds use the "lirr-" id prefix from mta_lirr.py).
 """
 import os
 import time
@@ -21,10 +24,24 @@ from . import queries
 BASE_URL = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/"
 ALERT_FEEDS = ["camsys%2Fsubway-alerts", "camsys%2Fbus-alerts"]
 ALERTS_SOURCE_KEY = "mta_alerts"          # alerts_list() reports freshness under this key
+ARRIVALS_SOURCE_KEY = "mta_arrivals"
 ALERTS_SOURCE = {"name": "MTA GTFS-Realtime service alerts", "stale_after_seconds": 300}
+ARRIVALS_SOURCE = {"name": "MTA GTFS-Realtime subway arrivals", "stale_after_seconds": 120}
+CACHE_SECONDS = 20
+MAX_ARRIVAL_MINUTES = 90                  # ignore predictions further out than this
 
+# Which feed carries which subway line (the feeds are grouped by line family)
+LINE_FEEDS = {
+    **dict.fromkeys(["1", "2", "3", "4", "5", "6", "7", "S", "GS"], "nyct%2Fgtfs"),
+    **dict.fromkeys(["A", "C", "E", "H", "FS"], "nyct%2Fgtfs-ace"),
+    **dict.fromkeys(["B", "D", "F", "M"], "nyct%2Fgtfs-bdfm"),
+    **dict.fromkeys(["N", "Q", "R", "W"], "nyct%2Fgtfs-nqrw"),
+    "G": "nyct%2Fgtfs-g", "L": "nyct%2Fgtfs-l", **dict.fromkeys(["J", "Z"], "nyct%2Fgtfs-jz"),
+    "SI": "nyct%2Fgtfs-si",
+}
 DIRECTIONS = {"N": 0, "S": 1}             # matches routes.directions: 0 = uptown, 1 = downtown
 
+_cache = {}                               # feed path -> (fetched_at, feed dict)
 
 
 class FeedError(RuntimeError):
@@ -50,6 +67,16 @@ def fetch_feed(path):
     except Exception as exc:
         raise FeedError(f"{path}: {exc}") from exc
     return MessageToDict(message, preserving_proto_field_name=True)
+
+
+def cached_feed(path, fetch=fetch_feed, ttl=CACHE_SECONDS):
+    """Return a feed, re-downloading it only if the cached copy is older than `ttl` seconds."""
+    hit = _cache.get(path)
+    if hit and time.monotonic() - hit[0] < ttl:
+        return hit[1]
+    feed = fetch(path)
+    _cache[path] = (time.monotonic(), feed)
+    return feed
 
 
 # =============================================================================== SHARED HELPERS
@@ -161,6 +188,81 @@ def import_alerts(db, feeds=None, fetch=fetch_feed):
         raise
     queries.record_source_result(db, ALERTS_SOURCE_KEY, ok=True, **ALERTS_SOURCE)
     return len(docs)
+
+
+# =============================================================================== ARRIVALS
+
+def parse_arrivals(feed, station, now_epoch, route_ids=None):
+    """Upcoming trains at one station from a trip-updates feed (dict).
+
+    Returns [{"route_id", "direction_id", "trip_id", "arrival_epoch", "minutes", "delay_seconds",
+    "last_stop_id"}], soonest first. `last_stop_id` is where the trip ends (its destination).
+    """
+    out = []
+    for entity in feed.get("entity", []):
+        tu = entity.get("trip_update")
+        if not tu:
+            continue
+        trip = tu.get("trip", {})
+        route = trip.get("route_id")
+        if not route or (route_ids and route not in route_ids):
+            continue
+        updates = tu.get("stop_time_update", [])
+        if not updates:
+            continue
+        last_stop = station_id(updates[-1].get("stop_id", ""))
+        for u in updates:
+            stop = u.get("stop_id", "")
+            if station_id(stop) != station:
+                continue
+            ev = u.get("arrival") or u.get("departure") or {}
+            when = _epoch(ev.get("time"))
+            if when is None or when < now_epoch - 30 or when > now_epoch + MAX_ARRIVAL_MINUTES * 60:
+                continue
+            direction = DIRECTIONS.get(stop[-1]) if stop != station else None
+            out.append({"route_id": route, "direction_id": direction, "trip_id": trip.get("trip_id"),
+                        "arrival_epoch": when, "minutes": max(0, (when - now_epoch) // 60),
+                        "delay_seconds": ev.get("delay"), "last_stop_id": last_stop})
+    return sorted(out, key=lambda a: a["arrival_epoch"])
+
+
+def arrivals_for_stop(db, stop_id, limit=10, fetch=fetch_feed, now_epoch=None):
+    """Next trains at a subway station, live from the MTA, for the stop screen (Real-Time S1).
+
+    Returns {"stop_id", "arrivals": [...], "live": True} or, if the MTA can't be reached,
+    {"stop_id", "arrivals": [], "live": False, "error": "..."} so the app can say so.
+    Returns None if the stop is unknown.
+    """
+    stop = db.stops.find_one({"stop_id": stop_id})
+    if not stop:
+        return None
+    lines = [r for r in stop.get("route_ids", []) if r in LINE_FEEDS]
+    now_epoch = now_epoch or int(time.time())
+    arrivals, failed = [], None
+    try:
+        for path in sorted({LINE_FEEDS[r] for r in lines}):
+            arrivals += parse_arrivals(cached_feed(path, fetch), stop_id, now_epoch, set(lines))
+    except FeedError as exc:
+        failed = str(exc)
+    if failed:
+        queries.record_source_result(db, ARRIVALS_SOURCE_KEY, ok=False, error=failed, **ARRIVALS_SOURCE)
+        return {"stop_id": stop_id, "name": stop.get("name"), "arrivals": [], "live": False, "error": failed}
+    queries.record_source_result(db, ARRIVALS_SOURCE_KEY, ok=True, **ARRIVALS_SOURCE)
+
+    arrivals.sort(key=lambda a: a["arrival_epoch"])
+    arrivals = arrivals[:limit]
+    names = {s["stop_id"]: s["name"] for s in db.stops.find({"stop_id": {"$in": [a["last_stop_id"] for a in arrivals]}})}
+    headsigns = {}
+    for r in db.routes.find({"route_id": {"$in": lines}}):
+        for d in r.get("directions", []):
+            headsigns[(r["route_id"], d["direction_id"])] = d["headsign"]
+    for a in arrivals:
+        a["destination"] = names.get(a["last_stop_id"]) or headsigns.get((a["route_id"], a["direction_id"]))
+        a["arrival_at"] = _dt(a["arrival_epoch"])
+        a["is_live"] = True
+        # The feed gives predictions; when it also reports a delay, the schedule was that much earlier
+        a["scheduled_at"] = _dt(a["arrival_epoch"] - a["delay_seconds"]) if a["delay_seconds"] is not None else None
+    return {"stop_id": stop_id, "name": stop.get("name"), "arrivals": arrivals, "live": True}
 
 
 # =============================================================================== COMMAND LINE
