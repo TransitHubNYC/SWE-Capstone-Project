@@ -417,3 +417,41 @@ class EmergencyAndWeatherApiTests(ApiTestCase):
     def test_bad_coordinates_are_rejected(self):
         self.assertEqual(self.client.get("/api/weather/?lat=abc&lon=1").status_code, 400)
         self.assertEqual(self.client.get("/api/weather/?lat=95&lon=1").status_code, 400)
+
+
+class BikeApiTests(ApiTestCase):
+    FAKE = {"stations": [
+        {"station_id": "s1", "name": "W 42 St & 8 Ave", "location": {"type": "Point", "coordinates": [-73.98993, 40.75757]},
+         "status": "active", "available": True, "bikes_available": 12, "ebikes_available": 3, "docks_available": 32,
+         "low_bikes": False, "low_docks": False, "distance_m": 312.6, "walk_minutes": 4},
+        {"station_id": "s2", "name": "Offline Station", "location": {"type": "Point", "coordinates": [-73.9915, 40.7582]},
+         "status": "offline", "available": False, "bikes_available": None, "ebikes_available": None,
+         "docks_available": None, "distance_m": 500.0, "walk_minutes": 7},
+    ], "source": {"key": "citibike_gbfs", "status": "ok", "last_success_at": None, "is_stale": True}}
+
+    def test_is_public_and_returns_stations(self):
+        with patch("backend.app.api_info.queries.nearby_bike_stations", return_value=self.FAKE):
+            res = self.client.get("/api/bikes/nearby/")        # no login
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["stations"][0]["name"], "W 42 St & 8 Ave")
+        self.assertEqual(data["stations"][0]["bikes"], 12)
+        self.assertEqual(data["stations"][0]["distance_m"], 313)
+        self.assertTrue(data["is_stale"])
+
+    def test_offline_station_has_no_counts(self):
+        with patch("backend.app.api_info.queries.nearby_bike_stations", return_value=self.FAKE):
+            offline = self.client.get("/api/bikes/nearby/").json()["stations"][1]
+        self.assertFalse(offline["available"])
+        self.assertIsNone(offline["bikes"])
+        self.assertIsNone(offline["docks"])
+
+    def test_defaults_to_times_square_and_passes_need(self):
+        with patch("backend.app.api_info.queries.nearby_bike_stations", return_value=self.FAKE) as nearby:
+            self.client.get("/api/bikes/nearby/?need=ebikes")
+        self.assertEqual(nearby.call_args.args[1:3], (40.7553, -73.9871))
+        self.assertEqual(nearby.call_args.kwargs["need"], "ebikes")
+
+    def test_rejects_bad_input(self):
+        self.assertEqual(self.client.get("/api/bikes/nearby/?lat=abc&lon=1").status_code, 400)
+        self.assertEqual(self.client.get("/api/bikes/nearby/?need=scooters").status_code, 400)

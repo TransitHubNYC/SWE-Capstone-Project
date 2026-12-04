@@ -65,3 +65,38 @@ def weather(request):
     queries.save_weather(db, lat, lon, report["current"], report["hourly"], report["daily"],
                          report["alerts"], source=weather_api.SOURCE)
     return Response(_public(queries.cached_weather(db, lat, lon)))
+
+
+BIKE_NEEDS = ("bikes", "ebikes", "docks")
+
+
+@api_view(["GET"])
+def nearby_bikes(request):
+    """GET /api/bikes/nearby/?lat=&lon=&need=bikes|ebikes|docks  - nearest Citi Bike stations.
+
+    Defaults to Times Square, like /api/stops/nearby/. Offline stations come back with
+    available=false and no bike or dock counts."""
+    try:
+        lat = float(request.query_params.get("lat", 40.7553))
+        lon = float(request.query_params.get("lon", -73.9871))
+    except ValueError:
+        return Response({"error": "lat and lon must be numbers."}, status=400)
+    need = request.query_params.get("need") or None
+    if need is not None and need not in BIKE_NEEDS:
+        return Response({"error": "need must be bikes, ebikes or docks."}, status=400)
+
+    data = queries.nearby_bike_stations(get_db(), lat, lon, max_meters=3000, need=need)
+    source = data["source"]
+    return Response({
+        "stations": [{
+            "station_id": s.get("station_id"), "name": s.get("name"),
+            "lon": s["location"]["coordinates"][0], "lat": s["location"]["coordinates"][1],
+            "available": s.get("available", False),
+            "bikes": s.get("bikes_available"), "ebikes": s.get("ebikes_available"),
+            "docks": s.get("docks_available"),
+            "low_bikes": s.get("low_bikes", False), "low_docks": s.get("low_docks", False),
+            "distance_m": round(s.get("distance_m", 0)), "walk_minutes": s.get("walk_minutes"),
+        } for s in data["stations"]],
+        "is_stale": source["is_stale"],
+        "last_updated": source["last_success_at"],
+    })

@@ -32,6 +32,7 @@ urlpatterns = [
     path('api/me/', api.me, name='api-me'),
     path('api/stops/nearby/', api.nearby_stops, name='api-stops-nearby'),
     path('api/arrivals/', api.arrivals, name='api-arrivals'),
+     path('api/bikes/nearby/', api_info.nearby_bikes, name='api-bikes-nearby'),
     path('api/map/', api.map_layer, name='api-map'),
     path('api/fares/', api.fares, name='api-fares'),
     path('api/purchase/', api.purchase, name='api-purchase'),
