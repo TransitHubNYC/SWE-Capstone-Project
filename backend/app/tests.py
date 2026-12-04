@@ -455,3 +455,59 @@ class BikeApiTests(ApiTestCase):
     def test_rejects_bad_input(self):
         self.assertEqual(self.client.get("/api/bikes/nearby/?lat=abc&lon=1").status_code, 400)
         self.assertEqual(self.client.get("/api/bikes/nearby/?need=scooters").status_code, 400)
+
+
+class PlacesApiTests(ApiTestCase):
+    HOTEL = {"_id": "h1", "name": "Sample Midtown Hotel", "category": "hotel", "is_lodging": True,
+             "location": {"type": "Point", "coordinates": [-73.9865, 40.756]}, "address": "W 43 St, New York, NY",
+             "neighborhood": "Midtown", "rating": 4.2, "price_level": 3, "open_now": True,
+             "distance_m": 310.4, "walk_minutes": 4}
+    SHOP = {"_id": "b1", "name": "Sample Pizza Shop", "category": "restaurant", "is_lodging": False,
+            "location": {"type": "Point", "coordinates": [-73.9905, 40.751]}, "address": "W 34 St, New York, NY",
+            "neighborhood": "Midtown", "rating": 4.5, "price_level": 1, "open_now": None,
+            "distance_m": 150.0, "walk_minutes": 2}
+
+    def fake(self, db, lat, lon, **kwargs):
+        return [dict(self.HOTEL)] if kwargs.get("lodging_only") else [dict(self.SHOP)]
+
+    def get(self, query=""):
+        with patch("backend.app.api_info.queries.nearby_places", side_effect=self.fake) as nearby:
+            res = self.client.get("/api/places/nearby/" + query)       # no login
+        return res, nearby
+
+    def test_is_public_and_labels_hotels_and_businesses(self):
+        res, _ = self.get()
+        self.assertEqual(res.status_code, 200)
+        places = res.json()["places"]
+        self.assertEqual([p["name"] for p in places], ["Sample Pizza Shop", "Sample Midtown Hotel"])   # nearest first
+        self.assertEqual([p["kind"] for p in places], ["business", "hotel"])
+        hotel = places[1]
+        self.assertEqual((hotel["lat"], hotel["lon"]), (40.756, -73.9865))
+        self.assertEqual(hotel["distance_m"], 310)
+        self.assertIsNone(places[0]["open_now"])
+
+    def test_hotels_only_asks_for_lodging(self):
+        res, nearby = self.get("?kind=hotels")
+        self.assertEqual([p["kind"] for p in res.json()["places"]], ["hotel"])
+        self.assertEqual(nearby.call_count, 1)
+        self.assertTrue(nearby.call_args.kwargs["lodging_only"])
+
+    def test_businesses_only_leaves_out_lodging_categories(self):
+        res, nearby = self.get("?kind=businesses&limit=5")
+        self.assertEqual([p["kind"] for p in res.json()["places"]], ["business"])
+        cats = nearby.call_args.kwargs["categories"]
+        self.assertIn("restaurant", cats)
+        self.assertIn("park", cats)
+        for lodging in ("hotel", "hostel", "motel", "bnb"):
+            self.assertNotIn(lodging, cats)
+        self.assertEqual(nearby.call_args.kwargs["limit"], 5)
+
+    def test_defaults_to_times_square_and_caps_the_limit(self):
+        _, nearby = self.get("?limit=500")
+        self.assertEqual(nearby.call_args.args[1:3], (40.7553, -73.9871))
+        self.assertEqual(nearby.call_args.kwargs["limit"], 50)
+
+    def test_rejects_bad_input(self):
+        for bad in ("?lat=abc&lon=1", "?limit=many", "?lat=95&lon=1", "?kind=spaceships"):
+            res, _ = self.get(bad)
+            self.assertEqual(res.status_code, 400, bad)

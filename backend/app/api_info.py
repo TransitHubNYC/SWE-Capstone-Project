@@ -5,6 +5,7 @@ from rest_framework.response import Response
 
 from database import queries, weather_api
 from database.db import get_db
+from database.schemas import BUSINESS_CATEGORIES, LODGING
 
 # Times Square. Used when the app does not send a location.
 DEFAULT_LAT, DEFAULT_LON = 40.7580, -73.9855
@@ -100,3 +101,44 @@ def nearby_bikes(request):
         "is_stale": source["is_stale"],
         "last_updated": source["last_success_at"],
     })
+
+
+PLACE_KINDS = ("hotels", "businesses", "all")
+OTHER_CATEGORIES = [c for c in BUSINESS_CATEGORIES if c not in LODGING]   # everything that is not a place to stay
+
+
+@api_view(["GET"])
+def nearby_places(request):
+    """GET /api/places/nearby/?lat=&lon=&kind=hotels|businesses|all&limit=25  - hotels and other local businesses.
+
+    Defaults to Times Square, like /api/stops/nearby/. With kind=all the limit applies to hotels and
+    to businesses separately, so a block of restaurants can never push every hotel off the map.
+    open_now is null when the place has no opening hours on file."""
+    try:
+        lat = float(request.query_params.get("lat", 40.7553))
+        lon = float(request.query_params.get("lon", -73.9871))
+        limit = int(request.query_params.get("limit", 25))
+    except ValueError:
+        return Response({"error": "lat and lon must be numbers and limit a whole number."}, status=400)
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return Response({"error": "That location is out of range."}, status=400)
+    kind = request.query_params.get("kind", "all")
+    if kind not in PLACE_KINDS:
+        return Response({"error": "kind must be hotels, businesses or all."}, status=400)
+    limit = max(1, min(limit, 50))
+
+    db = get_db()
+    found = []
+    if kind in ("hotels", "all"):
+        found += queries.nearby_places(db, lat, lon, lodging_only=True, limit=limit)
+    if kind in ("businesses", "all"):
+        found += queries.nearby_places(db, lat, lon, categories=OTHER_CATEGORIES, limit=limit)
+    found.sort(key=lambda p: p.get("distance_m", 0))
+    return Response({"places": [{
+        "id": p.get("_id"), "name": p.get("name"), "category": p.get("category"),
+        "kind": "hotel" if (p.get("is_lodging") or p.get("category") in LODGING) else "business",
+        "lon": p["location"]["coordinates"][0], "lat": p["location"]["coordinates"][1],
+        "address": p.get("address"), "neighborhood": p.get("neighborhood"),
+        "rating": p.get("rating"), "price_level": p.get("price_level"), "open_now": p.get("open_now"),
+        "distance_m": round(p.get("distance_m", 0)), "walk_minutes": p.get("walk_minutes"),
+    } for p in found]})
