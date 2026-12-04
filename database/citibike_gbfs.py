@@ -49,7 +49,7 @@ def _epoch(value):
         n = int(value)
     except (TypeError, ValueError):
         return None
-    return datetime.fromtimestamp(n, tz=timezone.utc) if n > 0 else None
+    return datetime.fromtimestamp(n, tz=timezone.utc) if n > 946684800 else None   # ignore placeholder dates before 2000
 
 
 def _count(value):
@@ -160,4 +160,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    
