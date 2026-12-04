@@ -65,9 +65,12 @@ export function mapHtml({ stops, routes }) {
       var r = routeById[id];
       return r ? '<span class="chip" style="background:' + r.color + ';color:' + (r.text_color || '#fff') + '">' + esc(r.name.replace(' Branch', '')) + '</span>' : '';
     }).join('');
-    markers.push(L.circleMarker([s.lat, s.lon], { radius: 3, color: '#2b4062', weight: 2, fillColor: '#fff', fillOpacity: 1 })
-      .bindPopup('<div class="name">' + esc(s.name) + '</div>' + chips +
-                 '<div>' + (s.accessible ? '&#9855; Accessible station' : 'Not accessible') + '</div>')
+    // Bike stations pass details (plain text lines) and a marker color; rail stations keep the line chips
+    var body = s.details
+      ? s.details.map(function (line) { return '<div>' + esc(line) + '</div>'; }).join('')
+      : chips + '<div>' + (s.accessible ? '&#9855; Accessible station' : 'Not accessible') + '</div>';
+    markers.push(L.circleMarker([s.lat, s.lon], { radius: 3, color: '#2b4062', weight: 2, fillColor: s.color || '#fff', fillOpacity: 1 })
+      .bindPopup('<div class="name">' + esc(s.name) + '</div>' + body)
       .bindTooltip(esc(s.name), { direction: 'top', offset: [0, -4] })
       .addTo(map));
     bounds.push([s.lat, s.lon]);
