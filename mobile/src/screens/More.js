@@ -9,6 +9,7 @@ import AIButton from '../AiButton';
 export default function More({ go, session, setSession }) {
   const [soon, setSoon] = useState('');
   const rows = [
+    ['My Route Map', 'mymap'],
     ['Bike Locations', null],
     ['Weather', 'weather'],
     ['Carbon Footprint', null],

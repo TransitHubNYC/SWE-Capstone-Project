@@ -7,7 +7,7 @@ Some acceptance criteria are frontend-only and need nothing from the database: m
 
 | Epic | Collections | Functions (`queries.` / `accounts.`) |
 |---|---|---|
-| **Interactive Map** | `stops`, `routes` (colors, directions, shape), `trips.legs[].path` | `nearby_stops`, `stop_details`, `save_trip` |
+| **Interactive Map** | `stops`, `routes` (colors, directions, shape), `trips.legs[].path`, `users.notifications.followed_route_ids` (each rider's saved subway lines) | `nearby_stops`, `stop_details`, `save_trip`; authenticated `GET/POST /api/my-routes/` and `DELETE /api/my-routes/<route_id>/` |
 | **Real-Time Updates** | `service_alerts` (`is_planned` keeps planned work separate), `data_sources` (last updated / stale), `notifications`, `users.notifications` (types, quiet hours, followed lines) | `alerts_list`, `active_alerts`, `source_status`, `record_source_result`, `users_to_notify_for_alert`, `create_notification` |
 | **Trip Planner** | `trips` with `status: "planned"`, `reminder_minutes_before`, `notifications_enabled`, `affected_by_alert_ids` | `validate_trip_date` (30-day limit), `save_trip`, `upcoming_trips` (with warnings), `update_trip`, `delete_trip`, `due_trip_reminders`, `search_stops` |
 | **Nearby Stops** | `businesses` (with `nearest_stops`), `stops.exits` | `nearby_places` (category, walking-time limit), `place_details`, `nearby_stops` |
