@@ -101,6 +101,104 @@ def map_layer(request):
     })
 
 
+def _my_route_map(db, user):
+    followed_ids = user.doc.get("notifications", {}).get("followed_route_ids", [])
+    routes = list(db.routes.find({"route_id": {"$in": followed_ids}, "mode": "subway"}))
+    routes_by_id = {route["route_id"]: route for route in routes}
+    routes = [routes_by_id[route_id] for route_id in followed_ids if route_id in routes_by_id]
+    route_ids = [route["route_id"] for route in routes]
+    stops = list(db.stops.find({"route_ids": {"$in": route_ids}, "mode": "subway"})) if route_ids else []
+    stops_by_id = {stop["stop_id"]: stop for stop in stops}
+
+    map_routes = []
+    for route in routes:
+        route_stops = [stop for stop in stops if route["route_id"] in stop.get("route_ids", [])]
+        shape = route.get("shape") or {}
+        lines = shape.get("coordinates") or []
+        if shape.get("type") == "LineString" and lines:
+            lines = [lines]
+        if not lines:
+            lines = []
+            for direction in route.get("directions", []):
+                points = [
+                    stops_by_id[stop_id]["location"]["coordinates"]
+                    for stop_id in direction.get("stop_ids", [])
+                    if stop_id in stops_by_id
+                    and route["route_id"] in stops_by_id[stop_id].get("route_ids", [])
+                ]
+                if len(points) > 1:
+                    lines.append(points)
+
+        map_routes.append({
+            "route_id": route["route_id"],
+            "short_name": route["short_name"],
+            "name": route.get("long_name") or route["short_name"],
+            "color": route.get("color", "#4D5357"),
+            "text_color": route.get("text_color", "#FFFFFF"),
+            "lines": lines,
+            "directions": list(dict.fromkeys(
+                direction.get("headsign", "")
+                for direction in route.get("directions", [])
+                if direction.get("headsign")
+            )),
+            "stop_count": len(route_stops),
+        })
+
+    alerts = queries.active_alerts(db, route_ids=route_ids) if route_ids else []
+    return {
+        "routes": map_routes,
+        "stops": [
+            {"stop_id": stop["stop_id"], "name": stop["name"],
+             "lon": stop["location"]["coordinates"][0], "lat": stop["location"]["coordinates"][1],
+             "route_ids": [route_id for route_id in stop.get("route_ids", []) if route_id in route_ids],
+             "accessible": stop.get("wheelchair_accessible", False)}
+            for stop in stops
+        ],
+        "alerts": [
+            {"alert_id": alert.get("alert_id"), "header": alert.get("header"),
+             "description": alert.get("description", ""), "effect": alert.get("effect"),
+             "severity": alert.get("severity"), "route_ids": alert.get("route_ids", [])}
+            for alert in alerts
+        ],
+        "available_routes": [
+            {"route_id": route["route_id"], "short_name": route["short_name"],
+             "name": route.get("long_name") or route["short_name"],
+             "color": route.get("color", "#4D5357")}
+            for route in db.routes.find({"mode": "subway"}).sort("short_name", 1)
+        ],
+    }
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def my_routes(request):
+    """Manage a rider's saved subway routes and return their map data."""
+    db = get_db()
+    if request.method == "POST":
+        route_id = (request.data.get("route_id") or "").strip().upper()
+        if not route_id or not db.routes.find_one({"route_id": route_id, "mode": "subway"}):
+            return Response({"error": "Choose a subway route available in the route list."}, status=400)
+        db.users.update_one(
+            {"_id": accounts.oid(request.user.id)},
+            {"$addToSet": {"notifications.followed_route_ids": route_id}},
+        )
+        request.user.doc = db.users.find_one({"_id": accounts.oid(request.user.id)})
+    return Response(_my_route_map(db, request.user))
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def my_route_detail(request, route_id):
+    """Remove a route from the signed-in rider's map."""
+    db = get_db()
+    db.users.update_one(
+        {"_id": accounts.oid(request.user.id)},
+        {"$pull": {"notifications.followed_route_ids": route_id.upper()}},
+    )
+    request.user.doc = db.users.find_one({"_id": accounts.oid(request.user.id)})
+    return Response(_my_route_map(db, request.user))
+
+
 @api_view(["GET"])
 def fares(request):
     """GET /api/fares/  - the tickets people can buy."""
