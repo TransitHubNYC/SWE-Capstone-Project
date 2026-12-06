@@ -23,13 +23,14 @@ import CreateAlert from './src/screens/CreateAlert';
 import WeatherScreen from './src/screens/WeatherScreen';
 import Emergency from './src/screens/Emergency';
 import TransitAI from './src/screens/TransitAI';
+import CarbonFootprint from './src/screens/CarbonFootprint';
 
 const screens = {
   welcome: Welcome, mappreview: MapPreview, signup: SignUp, login: LogIn,
   home: Home, stops: Stops, tickets: Tickets, payment: Payment, confirmation: Confirmation,
   plan: PlanTrip, results: Results, updates: Updates, more: More, accessibility: Accessibility,
   history: History, admin: Admin, reports: Reports, createalert: CreateAlert,
-  weather: WeatherScreen, emergency: Emergency, ai: TransitAI,
+  weather: WeatherScreen, emergency: Emergency, ai: TransitAI, carbonfootprint: CarbonFootprint
 };
 const publicScreens = ['welcome', 'mappreview', 'signup', 'login'];
 
