@@ -462,3 +462,18 @@ class EmergencyAndWeatherApiTests(ApiTestCase):
     def test_bad_coordinates_are_rejected(self):
         self.assertEqual(self.client.get("/api/weather/?lat=abc&lon=1").status_code, 400)
         self.assertEqual(self.client.get("/api/weather/?lat=95&lon=1").status_code, 400)
+
+
+class FootprintTests(ApiTestCase):
+    def test_requires_login(self):
+        self.assertEqual(self.client.get("/api/footprint/").status_code, 401)
+
+    def test_demo_user_footprint_from_seeded_trips(self):
+        self.login()
+        res = self.client.get("/api/footprint/")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["unit"], "kg CO2e")
+        self.assertEqual(data["period"], "year")
+        self.assertAlmostEqual(data["amount"], 0.42, places=2)   # 3 trips x 2.4 km x 0.058
+        self.assertIsNone(data["changePercent"])                  # nothing from last year

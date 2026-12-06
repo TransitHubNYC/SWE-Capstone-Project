@@ -1,14 +1,23 @@
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import BottomNav from '../BottomNav';
 import { colors } from '../theme';
 import AIButton from '../AiButton';
+import { api } from '../api';
 
-// Placeholder values from the Figma design; swap for real data from your API later.
-const footprint = { amount: 2.8, unit: 'year', changePercent: -12 };
+export default function CarbonFootprint({ go, session }) {
+  const [footprint, setFootprint] = useState(null);
+  const [error, setError] = useState(null);
 
-export default function CarbonFootprint({ go }) {
-  const lower = footprint.changePercent < 0;
-  const change = Math.abs(footprint.changePercent);
+  useEffect(() => {
+    api('/api/footprint/', { token: session?.token })
+      .then(setFootprint)
+      .catch((e) => setError(e.message));
+  }, [session?.token]);
+
+  const hasChange = footprint && footprint.changePercent != null;
+  const lower = hasChange && footprint.changePercent < 0;
+  const change = hasChange ? Math.abs(footprint.changePercent) : 0;
 
   return (
     <View style={{ flex: 1 }}>
@@ -22,14 +31,24 @@ export default function CarbonFootprint({ go }) {
         <View style={s.card}>
           <Text style={s.cardTitle}>Your Carbon Footprint</Text>
 
-          <Text style={s.amountRow}>
-            <Text style={s.amount}>{footprint.amount} </Text>
-            <Text style={s.unit}>/ {footprint.unit}</Text>
-          </Text>
+          {error ? (
+            <Text style={s.change}>{error}</Text>
+          ) : !footprint ? (
+            <Text style={s.change}>Loading...</Text>
+          ) : (
+            <>
+              <Text style={s.amountRow}>
+                <Text style={s.amount}>{footprint.amount} </Text>
+                <Text style={s.unit}>{footprint.unit} / {footprint.period}</Text>
+              </Text>
 
-          <Text style={s.change}>
-            {lower ? '\u2193' : '\u2191'} {change}% {lower ? 'lower' : 'higher'} than last year
-          </Text>
+              {hasChange && (
+                <Text style={s.change}>
+                  {lower ? '\u2193' : '\u2191'} {change}% {lower ? 'lower' : 'higher'} than last {footprint.period}
+                </Text>
+              )}
+            </>
+          )}
         </View>
       </View>
 

@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -46,6 +46,21 @@ def trips(request):
                     "depart_at": t.get("depart_at")})
     return Response(out)
 
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def footprint(request):
+    """GET /api/footprint/ - this year's CO2 vs last year's, from the user's completed trips."""
+    year = queries.now().year
+    totals = {year: 0.0, year - 1: 0.0}
+    for t in queries.trip_history(get_db(), request.user.id, limit=5000):
+        when = t.get("depart_at")
+        if when is not None and when.year in totals:
+            totals[when.year] += t.get("co2_kg") or 0
+
+    this_kg, last_kg = totals[year], totals[year - 1]
+    change = round((this_kg - last_kg) / last_kg * 100) if last_kg > 0 else None
+    return Response({"amount": round(this_kg, 2), "unit": "kg CO2e", "period": "year",
+                     "changePercent": change})
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])

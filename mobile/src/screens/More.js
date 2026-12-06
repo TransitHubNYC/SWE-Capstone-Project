@@ -12,7 +12,7 @@ export default function More({ go, session, setSession }) {
     ['My Route Map', 'mymap'],
     ['Bike Locations', null],
     ['Weather', 'weather'],
-    ['Carbon Footprint', null],
+    ['Carbon Footprint', 'carbonfootprint'],
     ['Emergency Contacts', 'emergency'],
     ['Tutorial & Guide', null],
     ['Trip History', 'history'],
