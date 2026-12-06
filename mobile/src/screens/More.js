@@ -10,7 +10,7 @@ export default function More({ go, session, setSession }) {
   const [soon, setSoon] = useState('');
   const rows = [
     ['My Route Map', 'mymap'],
-    ['Bike Locations', null],
+    ['Bike Locations', 'bikelocations'],
     ['Weather', 'weather'],
     ['Carbon Footprint', 'carbonfootprint'],
     ['Emergency Contacts', 'emergency'],
