@@ -204,6 +204,51 @@ class StopsFaresAlertsTests(ApiTestCase):
         res = self.client.get("/api/map/")          # sample data has subway and bus stops only
         self.assertEqual(res.json(), {"stops": [], "routes": []})
 
+    def test_my_routes_require_login(self):
+        self.assertEqual(self.client.get("/api/my-routes/").status_code, 401)
+        self.assertEqual(self.client.post("/api/my-routes/", {"route_id": "1"}, format="json").status_code, 401)
+        self.assertEqual(self.client.delete("/api/my-routes/1/").status_code, 401)
+
+    def test_my_map_saves_route_and_returns_map_data_and_alerts(self):
+        self.login()
+        res = self.client.post("/api/my-routes/", {"route_id": "a"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        data = res.json()
+        self.assertEqual([route["route_id"] for route in data["routes"]], ["A"])
+        route = data["routes"][0]
+        self.assertEqual(route["name"], "8 Avenue Express")
+        self.assertEqual(route["stop_count"], 3)
+        self.assertEqual(route["directions"], ["Uptown", "Downtown"])
+        self.assertEqual(len(route["lines"]), 2)  # route geometry falls back to its ordered MTA stops
+        self.assertEqual(sorted(stop["stop_id"] for stop in data["stops"]), ["A27", "A28", "A32"])
+        self.assertIn("Elevator out of service at 34 St - Penn Station",
+                      [alert["header"] for alert in data["alerts"]])
+        self.assertIn("A", [item["route_id"] for item in data["available_routes"]])
+        self.assertNotIn("M15", [item["route_id"] for item in data["available_routes"]])
+
+    def test_my_map_rejects_unknown_and_non_subway_routes(self):
+        self.login()
+        for route_id in ("unknown", "M15"):
+            res = self.client.post("/api/my-routes/", {"route_id": route_id}, format="json")
+            self.assertEqual(res.status_code, 400)
+        self.assertEqual(self.client.get("/api/my-routes/").json()["routes"], [])
+
+    def test_my_routes_are_private_and_can_be_removed(self):
+        demo = self.login()
+        self.client.post("/api/my-routes/", {"route_id": "A"}, format="json")
+        demo_token = "Bearer " + demo["token"]
+
+        self.signup()
+        self.login("rider@example.com", NEW_USER["password"])
+        self.client.post("/api/my-routes/", {"route_id": "1"}, format="json")
+        self.assertEqual([r["route_id"] for r in self.client.get("/api/my-routes/").json()["routes"]], ["1"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=demo_token)
+        self.assertEqual([r["route_id"] for r in self.client.get("/api/my-routes/").json()["routes"]], ["A"])
+        res = self.client.delete("/api/my-routes/A/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["routes"], [])
+
     def test_alerts_split_current_and_planned(self):
         res = self.client.get("/api/alerts/")
         self.assertEqual(res.status_code, 200)
@@ -511,3 +556,18 @@ class PlacesApiTests(ApiTestCase):
         for bad in ("?lat=abc&lon=1", "?limit=many", "?lat=95&lon=1", "?kind=spaceships"):
             res, _ = self.get(bad)
             self.assertEqual(res.status_code, 400, bad)
+
+
+class FootprintTests(ApiTestCase):
+    def test_requires_login(self):
+        self.assertEqual(self.client.get("/api/footprint/").status_code, 401)
+
+    def test_demo_user_footprint_from_seeded_trips(self):
+        self.login()
+        res = self.client.get("/api/footprint/")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["unit"], "kg CO2e")
+        self.assertEqual(data["period"], "year")
+        self.assertAlmostEqual(data["amount"], 0.42, places=2)   # 3 trips x 2.4 km x 0.058
+        self.assertIsNone(data["changePercent"])                  # nothing from last year

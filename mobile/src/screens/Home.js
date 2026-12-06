@@ -9,6 +9,7 @@ import LeafletMap from '../LeafletMap';
 import { BUSINESS_COLOR, HOTEL_COLOR, placePin } from '../places';
 
 const tiles = [
+  { label: 'My Route Map', bg: '#d3f2ca', to: 'mymap' },
   { label: 'Plan a Trip', bg: '#d0e0f8', to: 'plan' },
   { label: 'Nearby Stops', bg: '#d3f2ca', to: 'stops' },
   { label: 'Real-Time Updates', bg: '#f5e0f2', to: 'updates', small: true },
