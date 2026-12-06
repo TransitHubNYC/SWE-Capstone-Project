@@ -204,6 +204,13 @@ class StopsFaresAlertsTests(ApiTestCase):
         res = self.client.get("/api/map/")          # sample data has subway and bus stops only
         self.assertEqual(res.json(), {"stops": [], "routes": []})
 
+    def test_map_can_return_every_mode(self):
+        res = self.client.get("/api/map/?agency=all")
+        self.assertEqual(res.status_code, 200)
+        lines = {r["route_id"]: r["lines"] for r in res.json()["routes"]}
+        self.assertTrue({"1", "A", "M15"} <= set(lines))
+        self.assertTrue(lines["1"])          # drawn through its ordered stops
+
     def test_my_routes_require_login(self):
         self.assertEqual(self.client.get("/api/my-routes/").status_code, 401)
         self.assertEqual(self.client.post("/api/my-routes/", {"route_id": "1"}, format="json").status_code, 401)

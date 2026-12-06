@@ -21,15 +21,15 @@ export default function Stops({ go }) {
 
   const loadMap = () => {
     setMapError('');
-    api('/api/map/?agency=LIRR')
-      .then((d) => (d.stops.length ? setLayer(d) : setMapError('No LIRR stations yet. Run: python -m database.mta_lirr')))
+    api('/api/map/?agency=all')
+      .then((d) => (d.stops.length ? setLayer(d) : setMapError('No stations yet. Run: python -m database.mta_lirr')))
       .catch((e) => setMapError(e.message));
   };
   useEffect(loadMap, []);
 
   // LIRR ids ("lirr-4") mean nothing to riders: show branch names ("Ronkonkoma") from the map data
   const branchName = {};
-  (layer ? layer.routes : []).forEach((r) => { branchName[r.route_id] = r.name.replace(' Branch', ''); });
+  (layer ? layer.routes : []).filter((r) => r.route_id.startsWith('lirr-')).forEach((r) => { branchName[r.route_id] = r.name.replace(' Branch', ''); });
   const lines = (ids = []) => ids.map((id) => branchName[id] || (id.startsWith('lirr-') ? 'LIRR' : id)).join(', ');
 
   return (
@@ -83,7 +83,7 @@ export default function Stops({ go }) {
             ))}
         </View>
       </ScrollView>
-      <AIButton top={215} onPress={() => go('ai')} />
+      <AIButton top={300} onPress={() => go('ai')} />
       <BottomNav active="stops" go={go} />
     </View>
   );
