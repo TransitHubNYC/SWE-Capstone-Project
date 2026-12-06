@@ -17,8 +17,11 @@ import json
 import re
 import urllib.parse
 import urllib.request
+import time
 
 from pymongo import UpdateOne
+
+from pathlib import Path
 
 from . import queries
 
@@ -29,15 +32,13 @@ SAMPLE_PREFIX = "sample-"                # external ids made by seed.py
 ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 USER_AGENT = "TransitHubNYC-student-project/1.0 (capstone; OpenStreetMap importer)"
 NYC_BOX = "40.49,-74.27,40.92,-73.68"    # south,west,north,east: the five boroughs
-
+CACHE_DIR = Path(__file__).resolve().parent.parent / ".osm_cache"
+CACHE_MAX_AGE = 24 * 3600        # reuse a downloaded group for a day
 # One download per group, so a single huge request can't time out the whole import.
 GROUPS = {
     "lodging": '["tourism"~"^(hotel|hostel|motel|guest_house)$"]',
     "food": '["amenity"~"^(restaurant|fast_food|cafe)$"]',
-    "services": '["amenity"~"^(pharmacy|atm)$"]',
     "sights": '["tourism"~"^(attraction|museum|gallery)$"]',
-    "parks": '["leisure"="park"]',
-    "shops": '["shop"~"^(supermarket|convenience|greengrocer|mall|department_store)$"]',
 }
 
 # (OSM tag, OSM value) -> our category
@@ -66,16 +67,30 @@ def overpass_query(group):
 
 
 def fetch_group(group):
-    """Download one group and return its list of OSM elements (tries each Overpass server in turn)."""
+    """One group's OSM elements: from the disk cache if fresh, else downloaded (with retries)."""
+    path = CACHE_DIR / f"{group}.json"
+    if path.exists() and time.time() - path.stat().st_mtime < CACHE_MAX_AGE:
+        print(f"    {group}: using cached download")
+        return json.loads(path.read_text(encoding="utf-8"))
     body = urllib.parse.urlencode({"data": overpass_query(group)}).encode()
     last = None
-    for url in ENDPOINTS:
-        try:
-            req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                return json.load(resp)["elements"]
-        except Exception as exc:
-            last = exc
+    for attempt in range(5):
+        for url in ENDPOINTS:
+            try:
+                req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(req, timeout=180) as resp:
+                    data = resp.read()
+                try:
+                    elements = json.loads(data)["elements"]
+                except ValueError:
+                    raise RuntimeError(f"not JSON: {data[:150]!r}")
+                CACHE_DIR.mkdir(exist_ok=True)
+                path.write_text(json.dumps(elements), encoding="utf-8")
+                return elements
+            except Exception as exc:
+                last = exc
+                print(f"    {group}: attempt {attempt + 1} failed: {exc}")
+        time.sleep(30 * (attempt + 1))
     raise FeedError(f"{group}: {last}") from last
 
 
@@ -240,6 +255,7 @@ def import_places(db, fetch=fetch_group, log=print):
             got = fetch(group)
             log(f"  downloaded {len(got):>6} {group}")
             elements += got
+            time.sleep(10)
         docs = parse_elements(elements, at=started)
         if not docs:
             raise FeedError("OpenStreetMap returned no usable places")
