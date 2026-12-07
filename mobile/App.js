@@ -56,7 +56,7 @@ export default function App() {
     <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#a9c7d6' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 402, backgroundColor: colors.sky, position: 'relative' }}>
         <Screen go={go} session={session} setSession={setSession} notice={notice} params={params} />
-        <AIButton onPress={() => go('ai')} />
+        {shown !== 'home' && shown !== 'login' ? <AIButton onPress={() => go('ai')} /> : null}
       </View>
       <StatusBar style="auto" />
     </View>
