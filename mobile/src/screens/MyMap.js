@@ -73,16 +73,16 @@ export default function MyMap({ go, session }) {
       <ScrollView>
         <Top title="My Route Map" bg="#2c4262" color="#cbeaf3" onBack={() => go('more')} />
         <View style={s.content}>
-          <Text style={s.description}>Add subway lines to build a map that is saved to your account.</Text>
+          <Text style={s.description}>Add subway lines and LIRR branches to build a map that is saved to your account.</Text>
           <View style={s.addRow}>
             <TextInput
               style={s.input}
               value={routeId}
               onChangeText={setRouteId}
-              placeholder="Enter a route (e.g. 1 or A)"
+              placeholder="Enter a line or branch (e.g. A or Babylon)"
               placeholderTextColor="#718096"
               autoCapitalize="characters"
-              accessibilityLabel="Subway route"
+              accessibilityLabel="Subway line or LIRR branch"
               onSubmitEditing={() => addRoute()}
               returnKeyType="done"
             />
@@ -143,7 +143,12 @@ export default function MyMap({ go, session }) {
               <View key={route.route_id} style={s.routeCard}>
                 <View style={s.routeHeading}>
                   <View style={[s.routeBadge, { backgroundColor: route.color }]}>
-                    <Text style={[s.routeBadgeText, { color: route.text_color }]}>{route.short_name}</Text>
+                    {/* LIRR branch names are too long for the circle (the name is already beside it), so it just says LIRR */}
+                    {route.route_id.startsWith('lirr-') ? (
+                      <Text style={[s.routeBadgeSmall, { color: route.text_color }]}>LIRR</Text>
+                    ) : (
+                      <Text style={[s.routeBadgeText, { color: route.text_color }]}>{route.short_name}</Text>
+                    )}
                   </View>
                   <View style={s.routeDetails}>
                     <Text style={s.routeName}>{route.name}</Text>
@@ -208,7 +213,7 @@ const s = StyleSheet.create({
   routeCard: { borderWidth: 1, borderColor: '#d5dde6', borderRadius: 8, padding: 12, marginBottom: 10 },
   routeHeading: { flexDirection: 'row', alignItems: 'center' },
   routeBadge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  routeBadgeText: { fontWeight: '700', fontSize: 15 },
+  routeBadgeSmall: { fontWeight: '700', fontSize: 11 },
   routeDetails: { flex: 1, paddingHorizontal: 10 },
   routeName: { color: colors.text, fontSize: 16, fontWeight: '700' },
   routeMeta: { color: '#5f7388', fontSize: 13, marginTop: 3 },

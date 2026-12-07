@@ -1,3 +1,5 @@
+import re
+
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -121,13 +123,25 @@ def map_layer(request):
     })
 
 
+# Routes a rider can put on My Map: subway lines and LIRR branches
+MY_MAP_ROUTES = {"$or": [{"mode": "subway"}, {"agency": "LIRR"}]}
+
+
+def _find_my_map_route(db, text):
+    """What the rider typed or tapped: a route id ("A", "lirr-1", any case) or an LIRR branch name ("Babylon")."""
+    return db.routes.find_one({"$and": [MY_MAP_ROUTES, {"$or": [
+        {"route_id": {"$in": [text, text.upper(), text.lower()]}},
+        {"agency": "LIRR", "short_name": {"$regex": "^" + re.escape(text) + "$", "$options": "i"}},
+    ]}]})
+
+
 def _my_route_map(db, user):
     followed_ids = user.doc.get("notifications", {}).get("followed_route_ids", [])
-    routes = list(db.routes.find({"route_id": {"$in": followed_ids}, "mode": "subway"}))
+    routes = list(db.routes.find({"route_id": {"$in": followed_ids}, **MY_MAP_ROUTES}))
     routes_by_id = {route["route_id"]: route for route in routes}
     routes = [routes_by_id[route_id] for route_id in followed_ids if route_id in routes_by_id]
     route_ids = [route["route_id"] for route in routes]
-    stops = list(db.stops.find({"route_ids": {"$in": route_ids}, "mode": "subway"})) if route_ids else []
+    stops = list(db.stops.find({"route_ids": {"$in": route_ids}, **MY_MAP_ROUTES})) if route_ids else []
     stops_by_id = {stop["stop_id"]: stop for stop in stops}
 
     map_routes = []
@@ -184,7 +198,8 @@ def _my_route_map(db, user):
             {"route_id": route["route_id"], "short_name": route["short_name"],
              "name": route.get("long_name") or route["short_name"],
              "color": route.get("color", "#4D5357")}
-            for route in db.routes.find({"mode": "subway"}).sort("short_name", 1)
+            for route in list(db.routes.find({"mode": "subway"}).sort("short_name", 1))
+            + list(db.routes.find({"agency": "LIRR"}).sort("short_name", 1))
         ],
     }
 
@@ -192,15 +207,16 @@ def _my_route_map(db, user):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def my_routes(request):
-    """Manage a rider's saved subway routes and return their map data."""
+    """Manage a rider's saved subway lines and LIRR branches and return their map data."""
     db = get_db()
     if request.method == "POST":
-        route_id = (request.data.get("route_id") or "").strip().upper()
-        if not route_id or not db.routes.find_one({"route_id": route_id, "mode": "subway"}):
-            return Response({"error": "Choose a subway route available in the route list."}, status=400)
+        text = (request.data.get("route_id") or "").strip()
+        route = _find_my_map_route(db, text) if text else None
+        if not route:
+            return Response({"error": "Choose a subway line or LIRR branch from the list."}, status=400)
         db.users.update_one(
             {"_id": accounts.oid(request.user.id)},
-            {"$addToSet": {"notifications.followed_route_ids": route_id}},
+            {"$addToSet": {"notifications.followed_route_ids": route["route_id"]}},
         )
         request.user.doc = db.users.find_one({"_id": accounts.oid(request.user.id)})
     return Response(_my_route_map(db, request.user))
@@ -213,7 +229,7 @@ def my_route_detail(request, route_id):
     db = get_db()
     db.users.update_one(
         {"_id": accounts.oid(request.user.id)},
-        {"$pull": {"notifications.followed_route_ids": route_id.upper()}},
+        {"$pull": {"notifications.followed_route_ids": {"$in": [route_id, route_id.upper(), route_id.lower()]}}},
     )
     request.user.doc = db.users.find_one({"_id": accounts.oid(request.user.id)})
     return Response(_my_route_map(db, request.user))
