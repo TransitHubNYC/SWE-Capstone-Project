@@ -13,7 +13,6 @@ const tiles = [
   { label: 'Plan a Trip', bg: '#d0e0f8', to: 'plan' },
   { label: 'Nearby Stops', bg: '#d3f2ca', to: 'stops' },
   { label: 'Real-Time Updates', bg: '#f5e0f2', to: 'updates', small: true },
-  { label: 'Buy Tickets', bg: '#ece0f3', to: 'tickets' },
 ];
 
 const NO_ROUTES = []; // the map redraws when its props change, so keep this one stable
