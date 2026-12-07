@@ -112,9 +112,16 @@ def stop_details(db, stop_id):
     return clean(stop)
 
 
+BUS_AGENCY = "MTABUS"      # set by mta_bus.py
+
+
 def map_layer(db, agency):
-    """Map S1, S3: every station and line of one agency (e.g. "LIRR"), or of all of them with "all"."""
-    q = {} if agency == "all" else {"agency": agency}
+    """Map S1, S3: every station and line of one agency (e.g. "LIRR"), or of all of them with "all".
+
+    "all" leaves out the bus network (agency "MTABUS", ~13,000 stops): that is too much to send
+    to the phone at once, so ask for it by name.
+    """
+    q = {"agency": {"$ne": BUS_AGENCY}} if agency == "all" else {"agency": agency}
     stops = db.stops.find(q, {"_id": 0, "stop_id": 1, "name": 1, "location": 1,
                               "route_ids": 1, "wheelchair_accessible": 1}).sort("name", 1)
     routes = db.routes.find(q, {"_id": 0, "route_id": 1, "short_name": 1, "long_name": 1,

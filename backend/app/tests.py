@@ -211,6 +211,15 @@ class StopsFaresAlertsTests(ApiTestCase):
         self.assertTrue({"1", "A", "M15"} <= set(lines))
         self.assertTrue(lines["1"])          # drawn through its ordered stops
 
+    def test_map_all_leaves_out_the_bus_network(self):
+        self.db.stops.insert_one({"stop_id": "401001", "name": "Real Bus Stop", "mode": "bus", "agency": "MTABUS",
+                                  "location": {"type": "Point", "coordinates": [-73.98, 40.73]},
+                                  "route_ids": ["M15"], "wheelchair_accessible": True})
+        everything = self.client.get("/api/map/?agency=all").json()
+        self.assertNotIn("401001", [s["stop_id"] for s in everything["stops"]])
+        buses = self.client.get("/api/map/?agency=MTABUS").json()          # still available by name
+        self.assertEqual([s["stop_id"] for s in buses["stops"]], ["401001"])
+    
     def test_my_routes_require_login(self):
         self.assertEqual(self.client.get("/api/my-routes/").status_code, 401)
         self.assertEqual(self.client.post("/api/my-routes/", {"route_id": "1"}, format="json").status_code, 401)
