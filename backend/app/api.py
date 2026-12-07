@@ -86,18 +86,45 @@ def nearby_stops(request):
 
 @api_view(["GET"])
 def map_layer(request):
-    """GET /api/map/?agency=LIRR  - all stations and branch lines for the map."""
-    agency = request.query_params.get("agency", "LIRR")
-    data = queries.map_layer(get_db(), agency)
+    """GET /api/map/?agency=LIRR or ?mode=bus - stations and lines for the map."""
+    agency = request.query_params.get("agency")
+    mode = request.query_params.get("mode")
+    if not agency and not mode:
+        agency = "LIRR"
+    db = get_db()
+    data = queries.map_layer(db, agency=agency, mode=mode)
+
+    stops_by_id = {stop["stop_id"]: stop for stop in data["stops"]}
+    routes = []
+    for route in data["routes"]:
+        shape = route.get("shape") or {}
+        lines = shape.get("coordinates") or []
+        if shape.get("type") == "LineString" and lines:
+            lines = [lines]
+        if not lines:
+            lines = []
+            for direction in route.get("directions", []):
+                points = [
+                    stops_by_id[stop_id]["location"]["coordinates"]
+                    for stop_id in direction.get("stop_ids", [])
+                    if stop_id in stops_by_id
+                ]
+                if len(points) > 1:
+                    lines.append(points)
+        routes.append({
+            "route_id": route["route_id"],
+            "name": route.get("long_name") or route["short_name"],
+            "color": route.get("color", "#4D5357"),
+            "text_color": route.get("text_color", "#FFFFFF"),
+            "lines": lines,
+        })
+
     return Response({
         "stops": [{"stop_id": s["stop_id"], "name": s["name"],
                    "lon": s["location"]["coordinates"][0], "lat": s["location"]["coordinates"][1],
                    "route_ids": s.get("route_ids", []), "accessible": s.get("wheelchair_accessible", False)}
                   for s in data["stops"]],
-        "routes": [{"route_id": r["route_id"], "name": r.get("long_name") or r["short_name"],
-                    "color": r.get("color", "#4D5357"), "text_color": r.get("text_color", "#FFFFFF"),
-                    "lines": (r.get("shape") or {}).get("coordinates", [])}
-                   for r in data["routes"]],
+        "routes": routes,
     })
 
 

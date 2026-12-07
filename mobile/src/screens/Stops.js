@@ -21,8 +21,32 @@ export default function Stops({ go }) {
 
   const loadMap = () => {
     setMapError('');
-    api('/api/map/?agency=LIRR')
-      .then((d) => (d.stops.length ? setLayer(d) : setMapError('No LIRR stations yet. Run: python -m database.mta_lirr')))
+    Promise.all([
+      api('/api/map/?agency=LIRR'),
+      api('/api/map/?mode=bus'),
+    ])
+      .then(([lirr, bus]) => {
+        const stopIds = new Set();
+        const routeIds = new Set();
+        const stops = [];
+        const routes = [];
+        [lirr, bus].forEach((d) => {
+          d.stops.forEach((stop) => {
+            if (!stopIds.has(stop.stop_id)) {
+              stopIds.add(stop.stop_id);
+              stops.push(stop);
+            }
+          });
+          d.routes.forEach((route) => {
+            if (!routeIds.has(route.route_id)) {
+              routeIds.add(route.route_id);
+              routes.push(route);
+            }
+          });
+        });
+        if (stops.length) setLayer({ stops, routes });
+        else setMapError('No stops yet. Seed the database or run the LIRR import.');
+      })
       .catch((e) => setMapError(e.message));
   };
   useEffect(loadMap, []);

@@ -112,12 +112,18 @@ def stop_details(db, stop_id):
     return clean(stop)
 
 
-def map_layer(db, agency):
-    """Map S1, S3: every station and line of one agency (e.g. "LIRR"), for drawing the whole network."""
-    stops = db.stops.find({"agency": agency}, {"_id": 0, "stop_id": 1, "name": 1, "location": 1,
-                                               "route_ids": 1, "wheelchair_accessible": 1}).sort("name", 1)
-    routes = db.routes.find({"agency": agency}, {"_id": 0, "route_id": 1, "short_name": 1, "long_name": 1,
-                                                 "color": 1, "text_color": 1, "shape": 1})
+def map_layer(db, agency=None, mode=None):
+    """Map S1, S3: every station and line for an agency or transit mode."""
+    filters = {}
+    if agency:
+        filters["agency"] = agency
+    if mode:
+        filters["mode"] = mode
+
+    stops = db.stops.find(filters, {"_id": 0, "stop_id": 1, "name": 1, "location": 1,
+                                    "route_ids": 1, "wheelchair_accessible": 1}).sort("name", 1)
+    routes = db.routes.find(filters, {"_id": 0, "route_id": 1, "short_name": 1, "long_name": 1,
+                                      "color": 1, "text_color": 1, "shape": 1, "directions": 1})
     return {"stops": list(stops), "routes": list(routes)}
 
 

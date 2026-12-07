@@ -204,6 +204,31 @@ class StopsFaresAlertsTests(ApiTestCase):
         res = self.client.get("/api/map/")          # sample data has subway and bus stops only
         self.assertEqual(res.json(), {"stops": [], "routes": []})
 
+    def test_map_returns_bus_stops_and_route_lines(self):
+        self.db.stops.insert_many([
+            {"stop_id": "bus-1", "name": "1 Av / E 14 St", "mode": "bus",
+             "location": {"type": "Point", "coordinates": [-73.98163, 40.73177]},
+             "route_ids": ["M99"], "wheelchair_accessible": True},
+            {"stop_id": "bus-2", "name": "1 Av / E 23 St", "mode": "bus",
+             "location": {"type": "Point", "coordinates": [-73.97821, 40.73697]},
+             "route_ids": ["M99"], "wheelchair_accessible": True},
+        ])
+        self.db.routes.insert_one({
+            "route_id": "M99", "short_name": "M99", "long_name": "Test Bus Route",
+            "mode": "bus", "color": "#00AEEF", "text_color": "#000000",
+            "directions": [{"direction_id": 0, "headsign": "East Harlem",
+                            "stop_ids": ["bus-1", "bus-2"]}],
+        })
+        res = self.client.get("/api/map/?mode=bus")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        stop_ids = {stop["stop_id"] for stop in data["stops"]}
+        self.assertTrue({"401234", "401235", "bus-1", "bus-2"} <= stop_ids)
+        route = next(r for r in data["routes"] if r["route_id"] == "M99")
+        self.assertEqual(route["lines"], [
+            [[-73.98163, 40.73177], [-73.97821, 40.73697]],
+        ])
+
     def test_my_routes_require_login(self):
         self.assertEqual(self.client.get("/api/my-routes/").status_code, 401)
         self.assertEqual(self.client.post("/api/my-routes/", {"route_id": "1"}, format="json").status_code, 401)
