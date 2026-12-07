@@ -76,7 +76,9 @@ export function mapHtml({ stops, routes }) {
     bounds.push([s.lat, s.lon]);
   });
 
-  if (bounds.length) map.fitBounds(bounds, { padding: [12, 12] });
+  // One pin (e.g. a Home search result): fitBounds would zoom all the way in, so use street level
+  if (bounds.length === 1) map.setView(bounds[0], 16);
+  else if (bounds.length) map.fitBounds(bounds, { padding: [12, 12] });
   else map.setView([40.7128, -74.0060], 10);
   markers.forEach(function (m) { m.setRadius(radius()); });
 

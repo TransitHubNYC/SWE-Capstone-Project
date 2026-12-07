@@ -575,6 +575,21 @@ class PlacesApiTests(ApiTestCase):
             self.assertEqual(res.status_code, 400, bad)
 
 
+class SearchTests(ApiTestCase):
+    def test_finds_stations_and_places_by_part_of_the_name(self):
+        res = self.client.get("/api/search/?q=penn")
+        self.assertEqual(res.status_code, 200)
+        names = [r["name"] for r in res.json()["results"]]
+        self.assertIn("34 St - Penn Station", names)
+        res = self.client.get("/api/search/?q=HOTEL")
+        hotel = next(r for r in res.json()["results"] if r["name"] == "Sample Midtown Hotel")
+        self.assertEqual((hotel["type"], hotel["label"]), ("place", "Hotel"))
+
+    def test_leaves_out_bus_stops_and_short_queries(self):
+        self.assertEqual(self.client.get("/api/search/?q=1%20Av").json()["results"], [])
+        self.assertEqual(self.client.get("/api/search/?q=a").json()["results"], [])
+
+
 class FootprintTests(ApiTestCase):
     def test_requires_login(self):
         self.assertEqual(self.client.get("/api/footprint/").status_code, 401)

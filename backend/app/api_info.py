@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from rest_framework.decorators import api_view
@@ -142,3 +143,29 @@ def nearby_places(request):
         "rating": p.get("rating"), "price_level": p.get("price_level"), "open_now": p.get("open_now"),
         "distance_m": round(p.get("distance_m", 0)), "walk_minutes": p.get("walk_minutes"),
     } for p in found]})
+
+
+SEARCH_LIMIT = 8
+
+
+@api_view(["GET"])
+def search(request):
+    """GET /api/search/?q=penn  - Home search bar: subway and LIRR stations, then hotels and businesses, by name.
+
+    Bus stops are left out: there are ~13,000 of them and they would crowd out everything else."""
+    text = (request.query_params.get("q") or "").strip()
+    if len(text) < 2:
+        return Response({"results": []})
+    db = get_db()
+    name = {"$regex": re.escape(text), "$options": "i"}
+    results = [{
+        "id": s["stop_id"], "type": "station", "name": s["name"],
+        "label": "LIRR station" if s.get("agency") == "LIRR" else "Subway · " + " ".join(s.get("route_ids", [])),
+        "lon": s["location"]["coordinates"][0], "lat": s["location"]["coordinates"][1],
+    } for s in db.stops.find({"name": name, "$or": [{"mode": "subway"}, {"agency": "LIRR"}]}).limit(SEARCH_LIMIT)]
+    results += [{
+        "id": str(p["_id"]), "type": "place", "name": p["name"],
+        "label": "Hotel" if (p.get("is_lodging") or p.get("category") in LODGING) else (p.get("category") or "place").title(),
+        "lon": p["location"]["coordinates"][0], "lat": p["location"]["coordinates"][1],
+    } for p in db.businesses.find({"name": name, "location": {"$exists": True}}).limit(SEARCH_LIMIT)]
+    return Response({"results": results[:SEARCH_LIMIT]})

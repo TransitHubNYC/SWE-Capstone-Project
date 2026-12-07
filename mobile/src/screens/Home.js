@@ -25,6 +25,9 @@ export default function Home({ go, session, setSession }) {
   const [soon, setSoon] = useState('');
   const [show, setShow] = useState({ hotels: true, businesses: true });
   const [places, setPlaces] = useState([]);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [picked, setPicked] = useState(null); // the search result shown on the map, if any
 
   // Nearby hotels and businesses. If this fails the map still works, just without those pins.
   useEffect(() => {
@@ -41,7 +44,44 @@ export default function Home({ go, session, setSession }) {
     };
   }, [show.hotels, show.businesses]);
 
-  const pins = useMemo(() => places.map(placePin), [places]);
+  // Search as you type, 300 ms after the last key so we don't call Django on every letter
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 2 || (picked && text === picked.name)) {
+      setResults([]);
+      return undefined;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      api(`/api/search/?q=${encodeURIComponent(text)}`)
+        .then((r) => alive && setResults(r.results))
+        .catch(() => alive && setResults([]));
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  function pick(result) {
+    setPicked(result);
+    setQuery(result.name);
+    setResults([]);
+  }
+
+  function clearSearch() {
+    setPicked(null);
+    setQuery('');
+    setResults([]);
+  }
+
+  // A picked result replaces the hotel/business pins, and the map moves to it (one pin = street-level view)
+  const pins = useMemo(
+    () => (picked
+      ? [{ stop_id: picked.id, name: picked.name, lat: picked.lat, lon: picked.lon, route_ids: [], details: [picked.label] }]
+      : places.map(placePin)),
+    [picked, places],
+  );
 
   async function logout() {
     try {
@@ -57,7 +97,34 @@ export default function Home({ go, session, setSession }) {
         <View style={s.topRow}>
           <Text style={s.greeting}>Hi, {session && session.user.display_name}</Text>
         </View>
-        <TextInput style={s.search} placeholder="Search for a route, stop, or location..." placeholderTextColor="#4f6267" />
+        <View>
+          <TextInput
+            style={s.search}
+            value={query}
+            onChangeText={(text) => {
+              setQuery(text);
+              if (picked) setPicked(null);
+            }}
+            placeholder="Search for a station or place..."
+            placeholderTextColor="#4f6267"
+            accessibilityLabel="Search for a station or place"
+          />
+          {query ? (
+            <Pressable style={s.clear} onPress={clearSearch} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Text style={s.clearText}>✕</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {results.length ? (
+          <View style={s.results}>
+            {results.map((r) => (
+              <Pressable key={r.type + r.id} style={s.result} onPress={() => pick(r)} accessibilityRole="button">
+                <Text style={s.resultName}>{r.name}</Text>
+                <Text style={s.resultLabel}>{r.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       <View style={s.map}>
@@ -99,7 +166,7 @@ export default function Home({ go, session, setSession }) {
 
 const s = StyleSheet.create({
   header: {
-    backgroundColor: '#2c4262', paddingTop: 20, paddingHorizontal: 22, paddingBottom: 16,
+    zIndex: 10, backgroundColor: '#2c4262', paddingTop: 20, paddingHorizontal: 22, paddingBottom: 16,
     borderWidth: 1, borderColor: 'rgba(3, 31, 56, 0.1)',
   },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
@@ -108,6 +175,16 @@ const s = StyleSheet.create({
     height: 42, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(3, 31, 56, 0.1)',
     backgroundColor: '#cbeaf3', paddingHorizontal: 16, fontSize: 16, color: colors.text,
   },
+  clear: { position: 'absolute', right: 6, top: 0, height: 42, paddingHorizontal: 10, justifyContent: 'center' },
+  clearText: { fontSize: 18, color: '#2c4262' },
+  // Floats over the map instead of pushing it down
+  results: {
+    position: 'absolute', top: '100%', left: 22, right: 22, backgroundColor: '#ffffff', borderRadius: 10,
+    borderWidth: 1, borderColor: '#d5dde6', elevation: 6,
+  },
+  result: { paddingVertical: 9, paddingHorizontal: 14, borderBottomWidth: 1, borderColor: '#eef2f6' },
+  resultName: { fontSize: 16, fontWeight: '700', color: colors.text },
+  resultLabel: { fontSize: 13, color: '#5f7388', marginTop: 2 },
   map: { flex: 1, backgroundColor: '#cbeaf3' },
   layers: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', gap: 8 },
   chip: {
