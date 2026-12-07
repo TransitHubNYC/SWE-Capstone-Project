@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { colors } from './src/theme';
 import AIButton from './src/AiButton';
 import Welcome from './src/screens/Welcome';
-import MapPreview from './src/screens/MapPreview';
 import SignUp from './src/screens/SignUp';
 import LogIn from './src/screens/LogIn';
 import Home from './src/screens/Home';
@@ -29,13 +28,13 @@ import MyMap from './src/screens/MyMap';
 import CarbonFootprint from './src/screens/CarbonFootprint';
 
 const screens = {
-  welcome: Welcome, mappreview: MapPreview, signup: SignUp, login: LogIn,
+  welcome: Welcome, signup: SignUp, login: LogIn,
   home: Home, stops: Stops, tickets: Tickets, payment: Payment, confirmation: Confirmation,
   plan: PlanTrip, results: Results, updates: Updates, more: More, accessibility: Accessibility,
   history: History, admin: Admin, reports: Reports, createalert: CreateAlert,
   weather: WeatherScreen, emergency: Emergency, ai: TransitAI, carbonfootprint: CarbonFootprint, mymap: MyMap, bikelocations: BikeLocations,
 };
-const publicScreens = ['welcome', 'mappreview', 'signup', 'login'];
+const publicScreens = ['welcome', 'signup', 'login'];
 
 export default function App() {
   const [screen, setScreen] = useState('welcome');
