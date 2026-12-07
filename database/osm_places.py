@@ -86,6 +86,7 @@ def fetch_group(group):
                     raise RuntimeError(f"not JSON: {data[:150]!r}")
                 CACHE_DIR.mkdir(exist_ok=True)
                 path.write_text(json.dumps(elements), encoding="utf-8")
+                time.sleep(10)
                 return elements
             except Exception as exc:
                 last = exc
@@ -255,7 +256,6 @@ def import_places(db, fetch=fetch_group, log=print):
             got = fetch(group)
             log(f"  downloaded {len(got):>6} {group}")
             elements += got
-            time.sleep(10)
         docs = parse_elements(elements, at=started)
         if not docs:
             raise FeedError("OpenStreetMap returned no usable places")
