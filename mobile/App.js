@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { colors } from './src/theme';
+import AIButton from './src/AiButton';
 import Welcome from './src/screens/Welcome';
 import MapPreview from './src/screens/MapPreview';
 import SignUp from './src/screens/SignUp';
@@ -53,8 +54,9 @@ export default function App() {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#a9c7d6' }}>
-      <View style={{ flex: 1, width: '100%', maxWidth: 402, backgroundColor: colors.sky }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 402, backgroundColor: colors.sky, position: 'relative' }}>
         <Screen go={go} session={session} setSession={setSession} notice={notice} params={params} />
+        {session && shown !== 'ai' ? <AIButton onPress={() => go('ai')} /> : null}
       </View>
       <StatusBar style="auto" />
     </View>

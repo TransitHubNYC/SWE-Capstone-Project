@@ -1,14 +1,12 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-// Floating AI assistant button from the Figma designs (top right, under the header).
-// When it's ready, pass onPress={() => go('ai')} from each screen, or set the default below.
-export default function AIButton({ top = 140, onPress = () => {} }) {
+export default function AIButton({ onPress }) {
   return (
     <Pressable
-      style={[s.button, { top }]}
+      style={s.button}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="AI assistant"
+      accessibilityLabel="Open chatbot"
     >
       <Text style={s.icon}>{'\u{1F916}'}</Text>
     </Pressable>
@@ -18,17 +16,18 @@ export default function AIButton({ top = 140, onPress = () => {} }) {
 const s = StyleSheet.create({
   button: {
     position: 'absolute',
-    right: 16,
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    top: 48,
+    right: 12,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: 'rgba(3, 31, 56, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
-    elevation: 4,
+    zIndex: 100,
+    elevation: 8,
   },
-  icon: { fontSize: 38 },
+  icon: { fontSize: 28 },
 });

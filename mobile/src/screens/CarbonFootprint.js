@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import BottomNav from '../BottomNav';
 import { colors } from '../theme';
-import AIButton from '../AiButton';
 import { api } from '../api';
 
 export default function CarbonFootprint({ go, session }) {
@@ -52,7 +51,6 @@ export default function CarbonFootprint({ go, session }) {
         </View>
       </View>
 
-      <AIButton top={90} onPress={() => go('ai')} />
       <BottomNav active="more" go={go} />
     </View>
   );
