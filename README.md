@@ -222,21 +222,29 @@ Every user story follows the same path:
 
 ## Epics & User Stories
 
-### Epic 1: PASTE_EPIC_NAME
+## Epics, Features and Pull Requests
 
-| Story | Issue | Pull Request | Acceptance Test |
-|---|---|---|---|
-| As a rider, I want to … | #__ | #__ | `tests/test_….py::test_…` |
-| | | | |
-| | | | |
+Each epic is an issue on the [Kanban board](https://github.com/users/Hexsl/projects/4/views/1). Its features are sub-issues, and each feature links the pull requests that built it. Every epic also has a "User Stories" sub-issue with its requirements.
 
-### Epic 2: Rider Safety & Info ("More" section)
+| Epic | Feature | Pull requests |
+|---|---|---|
+| #1 Create Project Framework | #103 Django backend connected to MongoDB | #40, #37, #43 |
+| #4 Interactive Map Route | #104 Real MTA subway and bus data on the map | #87, #90, #91 |
+| | #105 Map tab and My Map improvements (LIRR branches on My Map) | #89, #86, #99 |
+| | #52 Interactive Route Map | #77, #85, #93 |
+| | #58 Map using MTA LIRR data | #57, #61 |
+| #5 Real-Time Transit Updates | #106 Live subway arrivals from MTA GTFS-Realtime | #78 |
+| #7 Nearby Stops | #107 Home search bar with distances | #100 |
+| #8 User Accounts | #50 Primary and admin roles screens, #54 Admin dashboard | |
+| #11 Online Ticket Purchasing | #108 New ticket types (subway, bus, Citi Bike, LIRR) | #98, #97 |
+| #13 Nearby Rental Bike Locations | #109 Live Citi Bike stations, hotels and businesses on the map | #84, #88 |
+| #14 Weather Info | #111 Weather API with 30-minute cache | #62 |
+| #16 Emergency Contact Info | #112 Emergency contacts on the More page | #63 |
+| #17 Carbon Footprint Tracker | #110 Carbon footprint endpoint and screen | #83 |
+| #59 CI/CD Pipeline | #53 API tests, #55 CI failing bug, #113 Dependency updates | #47, #43, #101 |
+| #71 LLM Feature | #72 AI Assistance Bot Design | #69, #73, #95, #76 |
 
-| Story | Issue | Pull Request | Acceptance Test |
-|---|---|---|---|
-| As a rider, I want emergency contact numbers in the More section so I can quickly reach police while traveling | #__ | #__ | `tests/test_….py::test_…` |
-| As a developer, I want a weather API integration in place so weather can be shown in a future release | #__ | #__ | `tests/test_….py::test_…` |
-| | | | |
+**Cut from scope** (closed as not planned, with the reason on each issue): #9 Crowding Data, #10 Themes and Accessibility, #18 Onboarding Resources.
 
 ## Features in Progress
 
