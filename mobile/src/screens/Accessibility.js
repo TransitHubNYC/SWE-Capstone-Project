@@ -3,7 +3,6 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { api } from '../api';
 import Top from '../Top';
 import { colors } from '../theme';
-import AIButton from '../AiButton';
 
 const options = ['Larger Text', 'High Contrast', 'Screen reader', 'Voice Navigation', 'Accessible Routes Only'];
 
@@ -21,8 +20,6 @@ export default function Accessibility({ go, session, setSession }) {
   return (
     <ScrollView>
       <Top title="Accessibility" bg={colors.navy} color="#cbe9f5" height={136} onBack={() => go('more')} />
-      <AIButton top={140} onPress={() => go('ai')} />
-
       <View style={s.body}>
         {options.map((label) => (
           <View key={label} style={s.row}>

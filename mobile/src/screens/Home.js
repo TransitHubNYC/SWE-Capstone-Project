@@ -4,7 +4,6 @@ import { api } from '../api';
 import BottomNav from '../BottomNav';
 import Weather from '../Weather';
 import { colors } from '../theme';
-import AIButton from '../AiButton';
 import LeafletMap from '../LeafletMap';
 import { BUSINESS_COLOR, HOTEL_COLOR, placePin } from '../places';
 
@@ -58,7 +57,6 @@ export default function Home({ go, session, setSession }) {
       <View style={s.header}>
         <View style={s.topRow}>
           <Text style={s.greeting}>Hi, {session && session.user.display_name}</Text>
-          <AIButton inline onPress={() => go('ai')} />
         </View>
         <TextInput style={s.search} placeholder="Search for a route, stop, or location..." placeholderTextColor="#4f6267" />
       </View>

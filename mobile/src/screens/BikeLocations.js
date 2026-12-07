@@ -5,7 +5,6 @@ import BottomNav from '../BottomNav';
 import LeafletMap from '../LeafletMap';
 import Weather from '../Weather';
 import { colors } from '../theme';
-import AIButton from '../AiButton';
 
 const FILTERS = [
   { label: 'All', need: null },
@@ -133,7 +132,6 @@ export default function BikeLocations({ go }) {
         <Text style={s.nearbyStopsText}>Nearby Stops</Text>
       </Pressable>
 
-      <AIButton top={205} onPress={() => go('ai')} />
       <BottomNav active="more" go={go} />
     </View>
   );
