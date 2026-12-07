@@ -97,7 +97,8 @@ export function mapHtml({ stops, routes }) {
     L.DomEvent.disableScrollPropagation(div);
     return div;
   };
-  legend.addTo(map);
+  // No routes (e.g. the Home map's hotel/business pins): nothing to explain, and the box would sit behind the layer chips
+  if (data.routes.length) legend.addTo(map);
 </script>
 </body>
 </html>`;
