@@ -84,11 +84,31 @@ def nearby_stops(request):
     ])
 
 
+def _route_lines(route, stops_by_id):
+    """A route's lines: its saved shape, or else a line through its ordered stops."""
+    shape = route.get("shape") or {}
+    lines = shape.get("coordinates") or []
+    if shape.get("type") == "LineString" and lines:
+        lines = [lines]
+    if lines:
+        return lines
+    seen = set()
+    for direction in route.get("directions", []):
+        points = [stops_by_id[i]["location"]["coordinates"]
+                  for i in direction.get("stop_ids", []) if i in stops_by_id]
+        key = tuple(map(tuple, points))
+        if len(points) > 1 and key not in seen and key[::-1] not in seen:
+            seen.add(key)
+            lines.append(points)
+    return lines
+
+
 @api_view(["GET"])
 def map_layer(request):
-    """GET /api/map/?agency=LIRR  - all stations and branch lines for the map."""
+    """GET /api/map/?agency=LIRR  - all stations and lines for the map (agency=all for every mode)."""
     agency = request.query_params.get("agency", "LIRR")
     data = queries.map_layer(get_db(), agency)
+    stops_by_id = {s["stop_id"]: s for s in data["stops"]}
     return Response({
         "stops": [{"stop_id": s["stop_id"], "name": s["name"],
                    "lon": s["location"]["coordinates"][0], "lat": s["location"]["coordinates"][1],
@@ -96,7 +116,7 @@ def map_layer(request):
                   for s in data["stops"]],
         "routes": [{"route_id": r["route_id"], "name": r.get("long_name") or r["short_name"],
                     "color": r.get("color", "#4D5357"), "text_color": r.get("text_color", "#FFFFFF"),
-                    "lines": (r.get("shape") or {}).get("coordinates", [])}
+                    "lines": _route_lines(r, stops_by_id)}
                    for r in data["routes"]],
     })
 
