@@ -161,7 +161,7 @@ class StopsFaresAlertsTests(ApiTestCase):
         res = self.client.get("/api/fares/")
         self.assertEqual(res.status_code, 200)
         codes = [f["code"] for f in res.json()]
-        self.assertEqual(sorted(codes), ["30day", "7day", "day", "single"])
+        self.assertEqual(sorted(codes), ["bus", "citibike_day", "lirr", "single"])
         single = next(f for f in res.json() if f["code"] == "single")
         self.assertEqual(single["price_usd"], 3.0)
 
@@ -302,7 +302,8 @@ class PurchaseTests(ApiTestCase):
 
     def test_different_fares_have_different_totals(self):
         self.login()
-        self.assertEqual(self.buy(key="a", fare="7day").json()["total_usd"], 35.0)
+        self.assertEqual(self.buy(key="a", fare="lirr").json()["total_usd"], 10.0)
+        
 
     def test_unknown_fare_is_rejected(self):
         self.login()

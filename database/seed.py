@@ -212,18 +212,27 @@ def seed(db) -> None:
     ])
 
     # ------------------------------------------------------------- fares (simulated)
-    # Based on 2026 MTA fares: $3.00 base, $1.50 reduced, $35 weekly cap.
-    # The day pass and 30-day prices are made up for the demo.
+    # Subway and bus use the 2026 MTA base fare of $3.00. The Citi Bike and LIRR prices are made up for the demo.
+    # The old day, 7-day and 30-day passes are kept but switched off, so past orders still show their names.
     _upsert(db.fare_products, "code", [
-        {"code": "single", "name": "Single ride", "price_usd": 3.00, "rides": 1, "validity_days": 1,
-         "reduced_fare": False, "modes": ["subway", "bus"], "active": True, "sort_order": 1,
-         "description": "One subway or local bus ride, with free transfers for 2 hours."},
-        {"code": "day", "name": "Day pass (demo)", "price_usd": 10.00, "rides": None, "validity_days": 1,
-         "reduced_fare": False, "modes": ["subway", "bus"], "active": True, "sort_order": 2},
+        {"code": "single", "name": "Subway ride", "price_usd": 3.00, "rides": 1, "validity_days": 1,
+         "reduced_fare": False, "modes": ["subway"], "active": True, "sort_order": 1,
+         "description": "One subway ride, with free transfers for 2 hours."},
+        {"code": "bus", "name": "Bus ride", "price_usd": 3.00, "rides": 1, "validity_days": 1,
+         "reduced_fare": False, "modes": ["bus"], "active": True, "sort_order": 2,
+         "description": "One local bus ride."},
+        {"code": "citibike_day", "name": "Citi Bike day pass", "price_usd": 19.00, "rides": None,
+         "validity_days": 1, "reduced_fare": False, "modes": [], "active": True, "sort_order": 3,
+         "description": "Unlimited 30-minute classic bike rides for one day."},
+        {"code": "lirr", "name": "LIRR one-way", "price_usd": 10.00, "rides": 1, "validity_days": 1,
+         "reduced_fare": False, "modes": ["rail"], "active": True, "sort_order": 4,
+         "description": "One Long Island Rail Road trip."},
+        {"code": "day", "name": "Day pass", "price_usd": 10.00, "rides": None, "validity_days": 1,
+         "reduced_fare": False, "modes": ["subway", "bus"], "active": False, "sort_order": 90},
         {"code": "7day", "name": "7-day unlimited", "price_usd": 35.00, "rides": None, "validity_days": 7,
-         "reduced_fare": False, "modes": ["subway", "bus"], "active": True, "sort_order": 3},
-        {"code": "30day", "name": "30-day unlimited (demo)", "price_usd": 132.00, "rides": None, "validity_days": 30,
-         "reduced_fare": False, "modes": ["subway", "bus"], "active": True, "sort_order": 4},
+         "reduced_fare": False, "modes": ["subway", "bus"], "active": False, "sort_order": 91},
+        {"code": "30day", "name": "30-day unlimited", "price_usd": 132.00, "rides": None, "validity_days": 30,
+         "reduced_fare": False, "modes": ["subway", "bus"], "active": False, "sort_order": 92},
         {"code": "single_reduced", "name": "Reduced-fare single ride", "price_usd": 1.50, "rides": 1, "validity_days": 1,
          "reduced_fare": True, "eligibility": "Riders 65+ or with a qualifying disability",
          "modes": ["subway", "bus"], "active": True, "sort_order": 5},
