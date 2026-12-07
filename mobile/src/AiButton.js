@@ -1,11 +1,10 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-// Floating AI assistant button from the Figma designs (top right, under the header).
-// When it's ready, pass onPress={() => go('ai')} from each screen, or set the default below.
-export default function AIButton({ top = 140, onPress = () => {} }) {
+// AI assistant button; use inline for a header position or the default floating position.
+export default function AIButton({ top = 140, onPress = () => {}, inline = false }) {
   return (
     <Pressable
-      style={[s.button, { top }]}
+      style={[s.button, inline ? s.inline : { top }]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="AI assistant"
@@ -29,6 +28,13 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 10,
     elevation: 4,
+  },
+  inline: {
+    position: 'relative',
+    right: 0,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
   },
   icon: { fontSize: 38 },
 });

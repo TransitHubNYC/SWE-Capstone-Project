@@ -58,9 +58,7 @@ export default function Home({ go, session, setSession }) {
       <View style={s.header}>
         <View style={s.topRow}>
           <Text style={s.greeting}>Hi, {session && session.user.display_name}</Text>
-          <Pressable onPress={() => go('more')} style={s.gear} accessibilityRole="button" accessibilityLabel="Settings">
-            <Text style={{ fontSize: 34 }}>{'\u2699\uFE0F'}</Text>
-          </Pressable>
+          <AIButton inline onPress={() => go('ai')} />
         </View>
         <TextInput style={s.search} placeholder="Search for a route, stop, or location..." placeholderTextColor="#4f6267" />
       </View>
@@ -97,7 +95,6 @@ export default function Home({ go, session, setSession }) {
         ))}
       </View>
 
-      <AIButton top={150} onPress={() => go('ai')} />
       <BottomNav active="home" go={go} />
     </View>
   );
@@ -110,7 +107,6 @@ const s = StyleSheet.create({
   },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   greeting: { color: colors.white, fontSize: 18 },
-  gear: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   search: {
     height: 42, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(3, 31, 56, 0.1)',
     backgroundColor: '#cbeaf3', paddingHorizontal: 16, fontSize: 16, color: colors.text,
