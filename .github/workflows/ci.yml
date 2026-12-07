@@ -11,13 +11,8 @@ jobs:
     name: Setup
     runs-on: ubuntu-latest
     steps:
-<<<<<<< HEAD
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-=======
-      - uses: actions/checkout@v5
       - uses: actions/setup-python@v7
->>>>>>> 0a19462 (Bump actions/setup-python from 6 to 7)
         with:
           python-version: "3.14"
       - run: python --version
@@ -27,13 +22,8 @@ jobs:
     needs: setup
     runs-on: ubuntu-latest
     steps:
-<<<<<<< HEAD
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-=======
-      - uses: actions/checkout@v5
       - uses: actions/setup-python@v7
->>>>>>> 0a19462 (Bump actions/setup-python from 6 to 7)
         with:
           python-version: "3.14"
           cache: pip
@@ -46,13 +36,8 @@ jobs:
     env:
       DJANGO_SECRET_KEY: ci-test-only-not-a-real-secret
     steps:
-<<<<<<< HEAD
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-=======
-      - uses: actions/checkout@v5
       - uses: actions/setup-python@v7
->>>>>>> 0a19462 (Bump actions/setup-python from 6 to 7)
         with:
           python-version: "3.14"
           cache: pip
@@ -63,15 +48,10 @@ jobs:
     name: Eval
     needs: test
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.actor != 'dependabot[bot]'
     steps:
-<<<<<<< HEAD
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-=======
-      - uses: actions/checkout@v5
       - uses: actions/setup-python@v7
->>>>>>> 0a19462 (Bump actions/setup-python from 6 to 7)
         with:
           python-version: "3.14"
           cache: pip
