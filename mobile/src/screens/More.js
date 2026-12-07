@@ -14,9 +14,7 @@ export default function More({ go, session, setSession }) {
     ['Weather', 'weather'],
     ['Carbon Footprint', 'carbonfootprint'],
     ['Emergency Contacts', 'emergency'],
-    ['Tutorial & Guide', null],
     ['Trip History', 'history'],
-    ['Accessibility', 'accessibility'],
   ];
   if (session && session.user.role === 'admin') rows.push(['Admin Dashboard', 'admin']);
 
