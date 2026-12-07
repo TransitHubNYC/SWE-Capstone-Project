@@ -71,7 +71,7 @@ export default function MyMap({ go, session }) {
   return (
     <View style={s.screen}>
       <ScrollView>
-        <Top title="My Route Map" bg="#2c4262" color="#cbeaf3" onBack={() => go('home')} />
+        <Top title="My Route Map" bg="#2c4262" color="#cbeaf3" onBack={() => go('more')} />
         <View style={s.content}>
           <Text style={s.description}>Add subway lines to build a map that is saved to your account.</Text>
           <View style={s.addRow}>
@@ -174,7 +174,7 @@ export default function MyMap({ go, session }) {
           ) : null}
         </View>
       </ScrollView>
-      <BottomNav active="home" go={go} />
+      <BottomNav active="more" go={go} />
     </View>
   );
 }

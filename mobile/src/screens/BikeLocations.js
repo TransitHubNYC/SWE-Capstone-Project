@@ -59,7 +59,7 @@ export default function BikeLocations({ go }) {
     <View style={{ flex: 1 }}>
       <ScrollView>
         <View style={s.header}>
-          <Pressable onPress={() => go('home')} accessibilityRole="button" accessibilityLabel="Back to home">
+          <Pressable onPress={() => go('more')} accessibilityRole="button" accessibilityLabel="Back to settings">
             <Text style={s.back}>{'\u2190'} Bike Locations</Text>
           </Pressable>
 
@@ -134,7 +134,7 @@ export default function BikeLocations({ go }) {
       </Pressable>
 
       <AIButton top={205} onPress={() => go('ai')} />
-      <BottomNav active="map" go={go} />
+      <BottomNav active="more" go={go} />
     </View>
   );
 }
