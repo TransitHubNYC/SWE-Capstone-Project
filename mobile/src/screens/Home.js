@@ -28,6 +28,8 @@ function distanceText(r) {
   return r.walk_minutes <= 30 ? `${milesText(r)} · ${r.walk_minutes} min walk` : milesText(r);
 }
 
+const PICKED_COLOR = '#d64545'; // the search result's pin, so it stands out from the hotel/business pins
+
 const NO_ROUTES = []; // the map redraws when its props change, so keep this one stable
 
 const LAYERS = [
@@ -55,20 +57,23 @@ export default function Home({ go, session, setSession }) {
     );
   }, []);
 
+  // Hotels and businesses around whatever the map is showing: the picked search result, else the rider, else Times Square
+  const center = picked || here || TIMES_SQUARE;
+
   // Nearby hotels and businesses. If this fails the map still works, just without those pins.
   useEffect(() => {
     let alive = true;
     setPlaces([]);
     if (show.hotels || show.businesses) {
       const kind = show.hotels && show.businesses ? 'all' : show.hotels ? 'hotels' : 'businesses';
-      api(`/api/places/nearby/?kind=${kind}`)
+      api(`/api/places/nearby/?kind=${kind}&lat=${center.lat}&lon=${center.lon}`)
         .then((r) => alive && setPlaces(r.places))
         .catch(() => {});
     }
     return () => {
       alive = false;
     };
-  }, [show.hotels, show.businesses]);
+  }, [show.hotels, show.businesses, center.lat, center.lon]);
 
   // Search as you type, 300 ms after the last key so we don't call Django on every letter
   useEffect(() => {
@@ -102,14 +107,14 @@ export default function Home({ go, session, setSession }) {
     setResults([]);
   }
 
-  // A picked result replaces the hotel/business pins, and the map moves to it (one pin = street-level view)
-  const pins = useMemo(
-    () => (picked
-      ? [{ stop_id: picked.id, name: picked.name, lat: picked.lat, lon: picked.lon, route_ids: [],
-        details: [picked.label, distanceText(picked)] }]
-      : places.map(placePin)),
-    [picked, places],
-  );
+    // The picked result gets a red pin, with the hotels and businesses around it (the map fits them all)
+  const pins = useMemo(() => {
+    const around = places.map(placePin);
+    if (!picked) return around;
+    const pin = { stop_id: picked.id, name: picked.name, lat: picked.lat, lon: picked.lon, route_ids: [],
+      color: PICKED_COLOR, big: true, details: [picked.label, distanceText(picked)] };
+    return [pin, ...around.filter((p) => p.stop_id !== picked.id)];
+  }, [picked, places]);
 
   async function logout() {
     try {
