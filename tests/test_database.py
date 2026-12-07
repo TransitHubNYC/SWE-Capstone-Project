@@ -92,7 +92,7 @@ def test_purchase_is_idempotent_and_test_cards_only(db, demo):
     with pytest.raises(a.AccountError):
         a.add_payment_method(db, demo, "4111 1111 1111 1112", 1, 2030)
     declining = a.add_payment_method(db, demo, "4000 0000 0000 0002", 1, 2030)
-    assert q.purchase_tickets(db, demo, [{"fare_code": "7day", "quantity": 1}], declining, "k2")["status"] == "failed"
+    assert q.purchase_tickets(db, demo, [{"fare_code": "lirr", "quantity": 1}], declining, "k2")["status"] == "failed"
 
 
 def test_ticket_lifecycle_and_refund(db, demo):
