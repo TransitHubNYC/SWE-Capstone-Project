@@ -585,6 +585,16 @@ class SearchTests(ApiTestCase):
         hotel = next(r for r in res.json()["results"] if r["name"] == "Sample Midtown Hotel")
         self.assertEqual((hotel["type"], hotel["label"]), ("place", "Hotel"))
 
+    def test_nearest_first_with_distance_and_walk_time(self):
+        # standing at the A/C/E platform of 34 St - Penn Station (stop A28)
+        res = self.client.get("/api/search/?q=st&lat=40.75228&lon=-73.99339")
+        results = res.json()["results"]
+        self.assertEqual(results[0]["id"], "A28")
+        self.assertEqual((results[0]["distance_m"], results[0]["walk_minutes"]), (0, 0))
+        distances = [r["distance_m"] for r in results]
+        self.assertEqual(distances, sorted(distances))
+        self.assertEqual(self.client.get("/api/search/?q=st&lat=abc&lon=1").status_code, 400)
+
     def test_leaves_out_bus_stops_and_short_queries(self):
         self.assertEqual(self.client.get("/api/search/?q=1%20Av").json()["results"], [])
         self.assertEqual(self.client.get("/api/search/?q=a").json()["results"], [])

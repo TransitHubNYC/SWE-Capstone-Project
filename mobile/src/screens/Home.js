@@ -14,6 +14,20 @@ const tiles = [
   { label: 'Real-Time Updates', bg: '#f5e0f2', to: 'updates', small: true },
 ];
 
+// Where distances are measured from when the rider's location isn't available (same default as the backend)
+const TIMES_SQUARE = { lat: 40.7553, lon: -73.9871 };
+
+// "0.4 mi" (shown next to each result's name)
+function milesText(r) {
+  const miles = r.distance_m / 1609.34;
+  return miles < 0.1 ? '< 0.1 mi' : `${miles.toFixed(1)} mi`;
+}
+
+// "0.4 mi · 8 min walk"; just the miles once it's too far to walk (shown in the map pin's popup)
+function distanceText(r) {
+  return r.walk_minutes <= 30 ? `${milesText(r)} · ${r.walk_minutes} min walk` : milesText(r);
+}
+
 const NO_ROUTES = []; // the map redraws when its props change, so keep this one stable
 
 const LAYERS = [
@@ -28,6 +42,18 @@ export default function Home({ go, session, setSession }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [picked, setPicked] = useState(null); // the search result shown on the map, if any
+  const [here, setHere] = useState(null); // the rider's location, if they allow it
+
+  // In the browser this asks the rider once; if they say no (or the phone build has no geolocation),
+  // search distances are measured from Times Square instead.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setHere({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      () => {},
+      { timeout: 8000, maximumAge: 5 * 60 * 1000 },
+    );
+  }, []);
 
   // Nearby hotels and businesses. If this fails the map still works, just without those pins.
   useEffect(() => {
@@ -52,8 +78,9 @@ export default function Home({ go, session, setSession }) {
       return undefined;
     }
     let alive = true;
+    const from = here || TIMES_SQUARE;
     const timer = setTimeout(() => {
-      api(`/api/search/?q=${encodeURIComponent(text)}`)
+      api(`/api/search/?q=${encodeURIComponent(text)}&lat=${from.lat}&lon=${from.lon}`)
         .then((r) => alive && setResults(r.results))
         .catch(() => alive && setResults([]));
     }, 300);
@@ -61,7 +88,7 @@ export default function Home({ go, session, setSession }) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, here]);
 
   function pick(result) {
     setPicked(result);
@@ -78,7 +105,8 @@ export default function Home({ go, session, setSession }) {
   // A picked result replaces the hotel/business pins, and the map moves to it (one pin = street-level view)
   const pins = useMemo(
     () => (picked
-      ? [{ stop_id: picked.id, name: picked.name, lat: picked.lat, lon: picked.lon, route_ids: [], details: [picked.label] }]
+      ? [{ stop_id: picked.id, name: picked.name, lat: picked.lat, lon: picked.lon, route_ids: [],
+        details: [picked.label, distanceText(picked)] }]
       : places.map(placePin)),
     [picked, places],
   );
@@ -117,10 +145,16 @@ export default function Home({ go, session, setSession }) {
         </View>
         {results.length ? (
           <View style={s.results}>
+            {!here ? <Text style={s.resultsNote}>Distances from Times Square</Text> : null}
             {results.map((r) => (
               <Pressable key={r.type + r.id} style={s.result} onPress={() => pick(r)} accessibilityRole="button">
-                <Text style={s.resultName}>{r.name}</Text>
-                <Text style={s.resultLabel}>{r.label}</Text>
+                <View style={s.resultTop}>
+                  <Text style={s.resultName} numberOfLines={1}>{r.name}</Text>
+                  <Text style={s.resultDistance}>{milesText(r)}</Text>
+                </View>
+                <Text style={s.resultLabel}>
+                  {r.label}{r.walk_minutes <= 30 ? ` · ${r.walk_minutes} min walk` : ''}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -183,8 +217,11 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#d5dde6', elevation: 6,
   },
   result: { paddingVertical: 9, paddingHorizontal: 14, borderBottomWidth: 1, borderColor: '#eef2f6' },
-  resultName: { fontSize: 16, fontWeight: '700', color: colors.text },
+  resultTop: { flexDirection: 'row', alignItems: 'center' },
+  resultName: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   resultLabel: { fontSize: 13, color: '#5f7388', marginTop: 2 },
+  resultDistance: { fontSize: 14, color: '#2c4262', fontWeight: '700', marginLeft: 10 },
+  resultsNote: { fontSize: 12, color: '#5f7388', paddingHorizontal: 14, paddingTop: 6 },
   map: { flex: 1, backgroundColor: '#cbeaf3' },
   layers: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', gap: 8 },
   chip: {
