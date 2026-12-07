@@ -1,3 +1,5 @@
+import math
+import re
 from datetime import timedelta
 
 from rest_framework.decorators import api_view
@@ -142,3 +144,49 @@ def nearby_places(request):
         "rating": p.get("rating"), "price_level": p.get("price_level"), "open_now": p.get("open_now"),
         "distance_m": round(p.get("distance_m", 0)), "walk_minutes": p.get("walk_minutes"),
     } for p in found]})
+
+
+SEARCH_LIMIT = 8          # results shown under the search bar
+SEARCH_CANDIDATES = 50    # matches of each kind looked at before keeping the nearest SEARCH_LIMIT
+
+
+def _distance_m(lat1, lon1, lat2, lon2):
+    """Straight-line distance in meters (haversine)."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2)
+    return 6371000 * 2 * math.asin(math.sqrt(a))
+
+
+@api_view(["GET"])
+def search(request):
+    """GET /api/search/?q=penn&lat=&lon=  - Home search bar: subway and LIRR stations, hotels and businesses
+    whose name matches, nearest first, each with distance_m and walk_minutes.
+
+    lat/lon default to Times Square, like /api/stops/nearby/. Bus stops are left out: there are
+    ~13,000 of them and they would crowd out everything else."""
+    text = (request.query_params.get("q") or "").strip()
+    try:
+        lat = float(request.query_params.get("lat", 40.7553))
+        lon = float(request.query_params.get("lon", -73.9871))
+    except ValueError:
+        return Response({"error": "lat and lon must be numbers."}, status=400)
+    if len(text) < 2:
+        return Response({"results": []})
+    db = get_db()
+    name = {"$regex": re.escape(text), "$options": "i"}
+    results = [{
+        "id": s["stop_id"], "type": "station", "name": s["name"],
+        "label": "LIRR station" if s.get("agency") == "LIRR" else "Subway · " + " ".join(s.get("route_ids", [])),
+        "lon": s["location"]["coordinates"][0], "lat": s["location"]["coordinates"][1],
+    } for s in db.stops.find({"name": name, "$or": [{"mode": "subway"}, {"agency": "LIRR"}]}).limit(SEARCH_CANDIDATES)]
+    results += [{
+        "id": str(p["_id"]), "type": "place", "name": p["name"],
+        "label": "Hotel" if (p.get("is_lodging") or p.get("category") in LODGING) else (p.get("category") or "place").title(),
+        "lon": p["location"]["coordinates"][0], "lat": p["location"]["coordinates"][1],
+    } for p in db.businesses.find({"name": name, "location": {"$exists": True}}).limit(SEARCH_CANDIDATES)]
+    for r in results:
+        r["distance_m"] = round(_distance_m(lat, lon, r["lat"], r["lon"]))
+        r["walk_minutes"] = math.ceil(r["distance_m"] / queries.WALK_M_PER_MIN)
+    results.sort(key=lambda r: r["distance_m"])
+    return Response({"results": results[:SEARCH_LIMIT]})

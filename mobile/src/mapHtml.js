@@ -57,7 +57,9 @@ export function mapHtml({ stops, routes }) {
   // Small dots when zoomed out so stations don't hide the lines, bigger (easier to tap) when zoomed in
   function radius() { return map.getZoom() <= 9 ? 3 : map.getZoom() <= 11 ? 4.5 : 7; }
   var markers = [];
-  map.on('zoomend', function () { markers.forEach(function (m) { m.setRadius(radius()); }); });
+  // A pin marked big (e.g. the Home search result) is twice the size of the others
+  function resize(m) { m.setRadius(radius() * (m.options.big ? 2 : 1)); }
+  map.on('zoomend', function () { markers.forEach(resize); });
 
   var bounds = [];
   data.stops.forEach(function (s) {
@@ -69,16 +71,20 @@ export function mapHtml({ stops, routes }) {
     var body = s.details
       ? s.details.map(function (line) { return '<div>' + esc(line) + '</div>'; }).join('')
       : chips + '<div>' + (s.accessible ? '&#9855; Accessible station' : 'Not accessible') + '</div>';
-    markers.push(L.circleMarker([s.lat, s.lon], { radius: 3, color: '#2b4062', weight: 2, fillColor: s.color || '#fff', fillOpacity: 1 })
+    markers.push(L.circleMarker([s.lat, s.lon], { radius: 3, color: '#2b4062', weight: s.big ? 3 : 2, fillColor: s.color || '#fff', fillOpacity: 1, big: !!s.big })
       .bindPopup('<div class="name">' + esc(s.name) + '</div>' + body)
       .bindTooltip(esc(s.name), { direction: 'top', offset: [0, -4] })
       .addTo(map));
     bounds.push([s.lat, s.lon]);
   });
 
-  if (bounds.length) map.fitBounds(bounds, { padding: [12, 12] });
+  // One pin (e.g. a Home search result): fitBounds would zoom all the way in, so use street level
+  if (bounds.length === 1) map.setView(bounds[0], 16);
+  else if (bounds.length) map.fitBounds(bounds, { padding: [12, 12] });
   else map.setView([40.7128, -74.0060], 10);
-  markers.forEach(function (m) { m.setRadius(radius()); });
+  markers.forEach(resize);
+  // Big pins on top, so the hotel/business pins around them never cover them
+  markers.forEach(function (m) { if (m.options.big) m.bringToFront(); });
 
   // Map S3: an explanation of the line colors and markers, collapsed so it doesn't hide the map
   var legend = L.control({ position: 'bottomleft' });
