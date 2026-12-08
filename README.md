@@ -146,7 +146,41 @@ python manage.py runserver
 
 The tests use `mongomock`, an in-memory fake MongoDB, so they run without an Atlas connection.
 
-## CI/CD Pipeline
+# Professor start here
+
+This guide walks you through running the project locally. You'll need **two terminal windows**: one for the Django backend and one for the Expo mobile app.
+
+## Requirements
+
+- [Git](https://git-scm.com/)
+- [Python 3.14](https://www.python.org/downloads/)
+- [Node.js](https://nodejs.org/) (includes `npm`)
+- [Expo Go](https://expo.dev/go) 
+
+## 1. Start the backend
+
+From the project root open a terminal and run:
+
+```bash
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver 8080
+```
+
+The API will be running at `http://localhost:8080`.
+
+## 2. Start the mobile app
+
+Open a **second terminal**, then run:
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+Then, you are all set!
+
+# CI/CD Pipeline
 
 The pipeline lives in a single file, `.github/workflows/ci.yml`. It runs automatically on **every push and every pull request to `main`**.
 
