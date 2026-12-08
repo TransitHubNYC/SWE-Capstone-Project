@@ -220,31 +220,25 @@ Every user story follows the same path:
 7. **Wait for the green pipeline.** Setup, Dependencies and Test must pass.
 8. **Merge.** The linked issue closes and moves to *Done*, and the Deploy stage publishes a new release.
 
-## Epics & User Stories
-
-## Epics, Features and Pull Requests
-
-Each epic is an issue on the [Kanban board](https://github.com/users/Hexsl/projects/4/views/1). Its features are sub-issues, and each feature links the pull requests that built it. Every epic also has a "User Stories" sub-issue with its requirements.
-
 | Epic | Feature | Pull requests |
 |---|---|---|
-| #1 Create Project Framework | #103 Django backend connected to MongoDB | #40, #37, #43 |
-| #4 Interactive Map Route | #104 Real MTA subway and bus data on the map | #87, #90, #91 |
-| | #105 Map tab and My Map improvements (LIRR branches on My Map) | #89, #86, #99 |
-| | #52 Interactive Route Map | #77, #85, #93 |
-| | #58 Map using MTA LIRR data | #57, #61 |
-| #5 Real-Time Transit Updates | #106 Live subway arrivals from MTA GTFS-Realtime | #78 |
-| #7 Nearby Stops | #107 Home search bar with distances | #100 |
-| #8 User Accounts | #50 Primary and admin roles screens, #54 Admin dashboard | |
-| #11 Online Ticket Purchasing | #108 New ticket types (subway, bus, Citi Bike, LIRR) | #98, #97 |
-| #13 Nearby Rental Bike Locations | #109 Live Citi Bike stations, hotels and businesses on the map | #84, #88 |
-| #14 Weather Info | #111 Weather API with 30-minute cache | #62 |
-| #16 Emergency Contact Info | #112 Emergency contacts on the More page | #63 |
-| #17 Carbon Footprint Tracker | #110 Carbon footprint endpoint and screen | #83 |
-| #59 CI/CD Pipeline | #53 API tests, #55 CI failing bug, #113 Dependency updates | #47, #43, #101 |
-| #71 LLM Feature | #72 AI Assistance Bot Design | #69, #73, #95, #76 |
+| [#1 Create Project Framework](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/1) | [#103 Django backend connected to MongoDB](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/103) | [#40](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/40), [#37](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/37), [#43](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/43) |
+| [#4 Interactive Map Route](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/4) | [#104 Real MTA subway and bus data on the map](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/104) | [#87](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/87), [#90](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/90), [#91](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/91) |
+| [#4 Interactive Map Route](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/4) | [#105 Map tab and My Map improvements (LIRR branches on My Map)](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/105) | [#89](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/89), [#86](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/86), [#99](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/99) |
+| [#4 Interactive Map Route](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/4) | [#52 Interactive Route Map](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/52) | [#77](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/77), [#85](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/85), [#93](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/93) |
+| [#4 Interactive Map Route](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/4) | [#58 Map using MTA LIRR data](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/58) | [#57](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/57), [#61](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/61) |
+| [#5 Real-Time Transit Updates](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/5) | [#106 Live subway arrivals API (MTA GTFS-Realtime)](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/106) | [#78](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/78) |
+| [#7 Nearby Stops](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/7) | [#107 Home search bar with distances](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/107) | [#100](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/100) |
+| [#8 User Accounts](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/8) | [#50 Primary and admin roles screens](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/50), [#54 Admin dashboard](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/54) | |
+| [#11 Online Ticket Purchasing](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/11) | [#108 New ticket types (subway, bus, Citi Bike, LIRR)](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/108) | [#98](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/98), [#97](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/97) |
+| [#13 Nearby Rental Bike Locations](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/13) | [#109 Live Citi Bike stations, hotels and businesses on the map](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/109) | [#84](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/84), [#88](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/88) |
+| [#14 Weather Info](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/14) | [#111 Weather API with 30-minute cache](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/111) | [#62](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/62) |
+| [#16 Emergency Contact Info](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/16) | [#112 Emergency contacts on the More page](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/112) | [#63](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/63) |
+| [#17 Carbon Footprint Tracker](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/17) | [#110 Carbon footprint endpoint and screen](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/110) | [#83](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/83) |
+| [#59 CI/CD Pipeline](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/59) | [#53 API tests](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/53), [#55 CI failing bug](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/55), [#113 Dependency updates](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/113) | [#47](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/47), [#43](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/43), [#101](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/101) |
+| [#71 LLM Feature](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/71) | [#72 AI Assistance Bot Design](https://github.com/TransitHubNYC/SWE-Capstone-Project/issues/72) | [#69](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/69), [#73](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/73), [#95](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/95), [#76](https://github.com/TransitHubNYC/SWE-Capstone-Project/pull/76) |
 
-**Cut from scope** (closed as not planned, with the reason on each issue): #9 Crowding Data, #10 Themes and Accessibility, #18 Onboarding Resources.
+**Cut from scope** (closed as not planned): #9 Crowding Data, #10 Themes and Accessibility, #18 Onboarding Resources.
 
 ## Features in Progress
 
